@@ -3,10 +3,17 @@ import express from 'express';
 import { assertLiveConfig, env } from './config/env';
 import { projectRoutes } from './routes/project.routes';
 import { errorHandler } from './utils/errorHandler';
+import { rateLimit } from './utils/rateLimit';
 
 export function createApp(): express.Express {
   const app = express();
-  app.use(express.json({ limit: '1mb' }));
+  app.disable('x-powered-by');
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    next();
+  });
+  app.use(express.json({ limit: '256kb' }));
 
   app.get('/health', (_req, res) => {
     res.json({
@@ -16,6 +23,11 @@ export function createApp(): express.Express {
     });
   });
 
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+  app.use('/api/project', rateLimit({ limit: 60, windowMs: 60_000 }));
   app.use('/api/project', projectRoutes);
 
   // React dashboard, built by Vite into dist/public.

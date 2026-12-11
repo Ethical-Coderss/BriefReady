@@ -9,7 +9,8 @@ import { NotFoundError } from './errorHandler';
 
 // Deliberately in-memory: sessions disappear on restart. See README.
 const sessions = new Map<string, ProjectSession>();
-const TTL_MS = 2 * 60 * 60 * 1000;
+export const SESSION_TTL_MS = 2 * 60 * 60 * 1000;
+const TTL_MS = SESSION_TTL_MS;
 const MAX_SESSIONS = 200;
 
 function prune(): void {
@@ -49,7 +50,15 @@ export function getSession(id: string): ProjectSession {
   prune();
   const session = sessions.get(id);
   if (!session) throw new NotFoundError(`Unknown or expired session: ${id}`);
+  session.updatedAt = new Date().toISOString();
   return session;
+}
+
+/** Move a session into the past so the next read treats it as expired. */
+export function ageSession(id: string, ageMs: number): void {
+  const session = sessions.get(id);
+  if (!session) throw new NotFoundError(`Unknown or expired session: ${id}`);
+  session.updatedAt = new Date(Date.now() - ageMs).toISOString();
 }
 
 export function saveSession(session: ProjectSession): ProjectSession {

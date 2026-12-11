@@ -71,7 +71,7 @@ BriefReady makes the gaps visible before work begins:
 | Prioritised questions | Questions are grouped by category and ordered Critical → Important → Optional, with a one-line reason for each |
 | Adaptive follow-ups | Earlier answers trigger the next logical question; answered questions are never repeated |
 | Two-layer final brief | Deterministic client facts plus clearly labelled AI analysis (acceptance criteria, risks, suggestions) |
-| Strict validation | Every AI response is parsed and validated with Zod; failures fall back to knowledge-based answers |
+| Strict validation | Every AI response is parsed and validated with Zod. Question, follow-up and brief failures fall back to the knowledge library and say so. Classification and extraction failures are returned as errors |
 | Deterministic mock mode | Keyword scoring + fixed rules produce reproducible results for development and demos |
 | React workspace | Sidebar with Request, Analysis, Questions, Follow-ups, Brief and Notes. Vite builds it into `dist/public` and Express serves it with the API. |
 | Client-language questions | Questions ask what people should be able to do. They do not ask the client to pick a technology, stack or architecture. |
@@ -100,7 +100,7 @@ flowchart TD
 
 1. **Analyse** — the request is classified, keyword hints are scored against the knowledge library, and requirements are extracted with a status and evidence quote.
 2. **Questions** — category-specific questions are generated, deduplicated by stable ID, prioritised and stored on the session.
-3. **Answer** — each answer is saved and the requirements are re-extracted; explicit answers become confirmed facts with the answer itself as evidence.
+3. **Answer** — each question keeps one current answer. Saving again replaces that answer, re-extracts requirements from the latest text, and clears a stale brief. Explicit answers become confirmed facts only when the answer itself is the evidence.
 4. **Follow-up** — rules (mock) or the model (live) turn concrete answers into deeper questions, skipping anything already asked.
 5. **Brief** — facts come only from stored requirements; the model may add clearly labelled analysis, never new "client facts".
 
@@ -109,7 +109,7 @@ No LLM is trained here. Specialisation comes from system instructions, the proje
 ## Architecture
 
 - **Browser** — the dashboard calls same-origin relative URLs (`/api/project/...`). It never receives the Gemini key and never sends personal notes.
-- **Express server** — JSON body parsing, five REST routes, static dashboard, centralised error handling.
+- **Express server** — JSON body parsing (256 KB), five REST routes, a per-IP request limit, static dashboard and centralised error handling. Invalid JSON is a `400`. Unexpected errors return a generic message; details stay in the server log.
 - **Service layer** — classifier, extractor, question generator, follow-up generator and brief generator. Each has a deterministic mock path and a live Gemini path with a knowledge-based fallback.
 - **AI client** — Gemini REST client with JSON mode, timeout, retries on transient failures, quota detection and code-fence stripping.
 - **State** — an in-memory session store keyed by UUID (2-hour inactivity TTL, 200-session cap).
@@ -128,7 +128,7 @@ The Gemini key is read from `.env` by the Node process only and sent as an `x-go
 | AI provider | Gemini 3.5 Flash-Lite via REST | JSON-mode generation, no SDK dependency |
 | Frontend | React 19, Vite 8 | Workspace in `client/`, compiled into `dist/public` and served by Express |
 | Configuration | dotenv | Environment-driven setup |
-| Tests | `node:test` | Nine smoke tests in mock mode |
+| Tests | `node:test` | 18 tests in mock mode, with Gemini stubbed |
 
 ## Project structure
 
@@ -157,7 +157,8 @@ briefready/
 ├── scripts/copy-knowledge.mjs   Copies JSON knowledge into dist/
 └── tests/
     ├── sample-projects.json     7 example projects
-    └── smoke.test.mjs           Mock-mode unit and endpoint tests
+    ├── smoke.test.mjs           Original mock-mode workflow tests
+    └── quality.test.mjs         Answers, evidence, API errors and stubbed Gemini
 ```
 
 ## Quick start
@@ -168,7 +169,17 @@ Requires Node.js 18 or newer.
 git clone https://github.com/Ethical-Coderss/BriefReady.git
 cd BriefReady
 npm install
+```
+
+```bash
+# macOS / Linux
 cp .env.example .env
+
+# Windows PowerShell
+Copy-Item .env.example .env
+```
+
+```bash
 npm start
 ```
 
@@ -190,7 +201,7 @@ Other commands:
 | `npm run start:dist` | Start the already-built `dist/server.js` |
 | `npm run build` | Compile the server and the React dashboard |
 | `npm run dev` | Vite on port 5173 with hot reload. Proxies `/api` and `/health` to port 3000, so the API must already be running |
-| `npm test` | Build and run the smoke tests |
+| `npm test` | Build and run the automated tests |
 
 For UI work, run the API and Vite in two terminals:
 
@@ -257,11 +268,15 @@ Error responses have the shape `{ "error": { "code": "...", "message": "..." } }
 
 | Status | Code | Meaning |
 |---|---|---|
-| `400` | `VALIDATION_ERROR` | Invalid body, or an answer to a question not asked in this session |
+| `400` | `VALIDATION_ERROR` | Invalid body, invalid JSON, or an answer to a question not asked in this session |
 | `404` | `NOT_FOUND` | Unknown or expired session |
+| `413` | `PAYLOAD_TOO_LARGE` | Request body is larger than 256 KB |
+| `429` | `RATE_LIMITED` | More than 60 analysis requests per minute from one address |
 | `429` | `QUOTA_EXCEEDED` | Gemini free-tier quota or rate limit reached |
-| `502` | `GEMINI_ERROR` | Gemini request failure or malformed model output |
-| `500` | `INTERNAL_ERROR` | Unexpected server error |
+| `502` | `GEMINI_ERROR` | Gemini request failure, timeout, empty output or malformed model output |
+| `500` | `INTERNAL_ERROR` | Unexpected server error. The message is generic and does not include a stack trace |
+
+`POST /api/project/answer` upserts by `questionId`. A repeat save returns `replaced: true`, one entry in `answeredQuestionIds`, and `removedQuestionIds` for unanswered follow-ups that were dropped so they can be generated again from the new answer. Live fallbacks add `meta.notice` when the knowledge library was used instead of the model.
 
 ## Modes and configuration
 
@@ -274,10 +289,10 @@ Copy `.env.example` to `.env` and adjust as needed. `.env` is git-ignored.
 | `GEMINI_API_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta` | Generative Language API base URL |
 | `MOCK_MODE` | `true` in `.env.example` | `true` = deterministic local engine; `false` = call Gemini (requires a key) |
 | `PORT` | `3000` | Server port (integer 1–65535) |
-| `GEMINI_TIMEOUT_MS` | `30000` | Per-request timeout |
-| `GEMINI_MAX_RETRIES` | `2` | Retries for transient 5xx / invalid JSON responses |
+| `GEMINI_TIMEOUT_MS` | `30000` | Per-request timeout, integer from 1000 to 120000 |
+| `GEMINI_MAX_RETRIES` | `2` | Retries for transient network, 5xx, empty, truncated or invalid JSON responses. Integer from 0 to 5 |
 
-With an explicit `MOCK_MODE=false` and no key, startup fails rather than silently mocking.
+`MOCK_MODE` must be `true` or `false` (`1`/`0` and `yes`/`no` are accepted). `PORT`, `GEMINI_TIMEOUT_MS`, `GEMINI_MAX_RETRIES`, `GEMINI_MODEL` and `GEMINI_API_BASE_URL` are checked at startup. An invalid value, or `MOCK_MODE=false` with no key, stops the process with a clear error instead of guessing.
 
 | | Mock mode | Live mode |
 |---|---|---|
@@ -293,14 +308,18 @@ With an explicit `MOCK_MODE=false` and no key, startup fails rather than silentl
 npm test
 ```
 
-This builds the project and runs nine `node:test` smoke tests in mock mode, covering:
+This builds the project and runs 18 `node:test` tests in mock mode. Gemini is stubbed with `fetch`; no paid API call is required. Coverage includes:
 
 - classification of all seven sample projects;
-- verbatim evidence on every confirmed requirement;
-- question priority, uniqueness and relevance;
-- follow-ups that adapt to answers without repeating questions;
-- brief structure and fact/suggestion separation;
-- all five endpoints plus `/health`, the built workspace, and `400` / `404` error cases;
+- verbatim evidence on every confirmed requirement, plus rejection of negated, hedged and keyword-only guesses;
+- evidence that belongs to a different fact, or to an unrelated answer, is downgraded to `unclear`;
+- question priority, uniqueness, project relevance, technical-language filtering, and skipping facts already in the request;
+- follow-ups that adapt to the latest answer and do not repeat earlier questions;
+- a brief that keeps asked-but-unanswered questions and labels suggestions, risks and acceptance criteria as proposals;
+- answer upsert: saving answer B replaces answer A in requirements, follow-ups and the brief;
+- all five endpoints plus `/health`, the built workspace, invalid JSON, unknown question IDs, and expired sessions;
+- startup failure for invalid `PORT`, timeout, retries, model name and live mode without a key;
+- Gemini quota, timeout, empty, truncated and malformed responses;
 - extraction that accepts null notes and a features object from the model;
 - mobile-app questions that stay in client language and reject build-choice wording;
 - live Gemini requests that target Flash-Lite and drop thought parts.
@@ -315,11 +334,19 @@ This builds the project and runs nine `node:test` smoke tests in mock mode, cove
 
 **Limitations**
 
-- **In-memory sessions** are lost on server restart, expire after 2 hours of inactivity, are capped at 200, and work only in a single Node process. Use a shared store before scaling horizontally.
-- **Mock mode is heuristic** — it matches keywords and fixed rules. It is for development, demos and tests, not production analysis.
-- **Free-tier limits apply** — Google caps requests per minute and day. Limits surface as `429`; there is no paid fallback.
-- **AI output is validated, not guaranteed correct** — Zod reduces malformed responses but a live model can still be wrong. Review every brief before sending it to a client.
-- **No authentication or rate limiting** — add both before exposing this API publicly.
+- **In-memory sessions** are lost on server restart, expire after 2 hours of inactivity (a successful read or write refreshes the clock), are capped at 200, and work only in a single Node process. Anyone who has a session ID can read and update that session. Use a shared store and authentication before scaling or exposing the API.
+- **Mock mode is heuristic** — it uses sentences, amounts, durations and domain keywords. A weak or negated mention stays `unclear` or `missing`. It is for development, demos and tests, not production analysis.
+- **Free-tier limits apply** — Google caps requests per minute and day. Quota surfaces as `429` with code `QUOTA_EXCEEDED`. There is no paid fallback.
+- **AI output is validated, not guaranteed correct** — Zod and the evidence check reduce malformed or unsupported claims. A live model can still be wrong. Review every brief before sending it to a client.
+- **The request limit is not authentication.** Each address can send 60 analysis requests per minute, counted in memory from the socket address. That slows casual abuse on one process. It does not identify users, survive multiple servers, or stop someone who can rotate addresses.
+
+**Security, by when it matters**
+
+| When | What is still required |
+|---|---|
+| Now, in this build | API key stays on the server. Request size is capped. Invalid JSON and bad configuration fail clearly. Unexpected errors do not return stack traces. Confirmed facts need a traceable quote. |
+| Before a public deployment | Authentication or an equivalent access control, a shared rate limit, persistent sessions, HTTPS, and a review of logging. Do not put this API on the open internet as it is. |
+| Can wait | PDF export, streaming, multi-language libraries, and horizontal scaling. |
 
 ## Roadmap
 

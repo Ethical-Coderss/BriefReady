@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import { env } from '../config/env';
 
 export class AppError extends Error {
   constructor(
@@ -44,16 +45,50 @@ export function asyncHandler(
   };
 }
 
+function redact(text: string): string {
+  try {
+    const key = env.apiKey;
+    if (key) return text.split(key).join('[redacted]');
+  } catch {
+    // Invalid configuration should not hide the original failure.
+  }
+  return text;
+}
+
+function isInvalidJson(err: unknown): boolean {
+  if (!(err instanceof SyntaxError)) return false;
+  const typed = err as SyntaxError & { type?: string; status?: number };
+  return typed.type === 'entity.parse.failed' || typed.status === 400;
+}
+
+function isTooLarge(err: unknown): boolean {
+  const typed = err as { type?: string; status?: number };
+  return typed?.type === 'entity.too.large' || typed?.status === 413;
+}
+
 export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction): void {
   if (err instanceof AppError) {
     res.status(err.statusCode).json({
-      error: { code: err.code, message: err.message }
+      error: { code: err.code, message: redact(err.message) }
     });
     return;
   }
 
-  // Zod errors are handled in routes, but keep a safety net here.
-  const message = err instanceof Error ? err.message : 'Unexpected error';
-  console.error('[briefready] unexpected error:', err);
-  res.status(500).json({ error: { code: 'INTERNAL_ERROR', message } });
+  if (isInvalidJson(err)) {
+    res.status(400).json({
+      error: { code: 'VALIDATION_ERROR', message: 'Request body must be valid JSON.' }
+    });
+    return;
+  }
+
+  if (isTooLarge(err)) {
+    res.status(413).json({
+      error: { code: 'PAYLOAD_TOO_LARGE', message: 'Request body is too large.' }
+    });
+    return;
+  }
+
+  const detail = err instanceof Error ? err.stack ?? err.message : 'Unexpected error';
+  console.error('[briefready] unexpected error:', redact(detail));
+  res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Unexpected server error.' } });
 }

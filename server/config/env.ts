@@ -2,31 +2,88 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
-const apiKey = (process.env.GEMINI_API_KEY ?? '').trim();
-const mockFlag = process.env.MOCK_MODE?.trim().toLowerCase();
-
-// With no explicit flag, running without a key means mock mode. An explicit
-// MOCK_MODE=false with no key is an error, so production never silently mocks.
-const mockMode = mockFlag === undefined ? apiKey.length === 0 : mockFlag === 'true';
-
 /** Current Flash-Lite model. gemini-2.5-flash was deprecated on 2026-12-01. */
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
+function readMockMode(): boolean {
+  const flag = process.env.MOCK_MODE?.trim().toLowerCase();
+  const hasKey = (process.env.GEMINI_API_KEY ?? '').trim().length > 0;
+  if (flag === undefined || flag === '') return !hasKey;
+  if (flag === 'true' || flag === '1' || flag === 'yes') return true;
+  if (flag === 'false' || flag === '0' || flag === 'no') return false;
+  throw new Error('MOCK_MODE must be true or false.');
+}
+
+function readInt(name: string, fallback: number, min: number, max: number): number {
+  const raw = process.env[name];
+  if (raw === undefined || raw.trim() === '') return fallback;
+  if (!/^\d+$/.test(raw.trim())) {
+    throw new Error(`${name} must be an integer between ${min} and ${max}.`);
+  }
+  const value = Number(raw.trim());
+  if (value < min || value > max) {
+    throw new Error(`${name} must be an integer between ${min} and ${max}.`);
+  }
+  return value;
+}
+
+function readModel(): string {
+  const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+  if (!/^[a-zA-Z0-9._-]+$/.test(model)) {
+    throw new Error('GEMINI_MODEL must contain only letters, numbers, dots, underscores and hyphens.');
+  }
+  return model;
+}
+
+function readBaseUrl(): string {
+  const raw = (process.env.GEMINI_API_BASE_URL?.trim() || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/$/, '');
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error('GEMINI_API_BASE_URL must be a valid URL.');
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+    throw new Error('GEMINI_API_BASE_URL must use http or https.');
+  }
+  if (url.username || url.password) {
+    throw new Error('GEMINI_API_BASE_URL must not include credentials.');
+  }
+  return raw;
+}
+
 export const env = {
-  apiKey,
-  mockMode,
-  model: process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL,
-  baseUrl: (process.env.GEMINI_API_BASE_URL?.trim() || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/$/, ''),
-  port: Number(process.env.PORT ?? 3000),
-  timeoutMs: Number(process.env.GEMINI_TIMEOUT_MS ?? 30_000),
-  maxRetries: Number(process.env.GEMINI_MAX_RETRIES ?? 2)
+  get apiKey(): string {
+    return (process.env.GEMINI_API_KEY ?? '').trim();
+  },
+  get mockMode(): boolean {
+    return readMockMode();
+  },
+  get model(): string {
+    return readModel();
+  },
+  get baseUrl(): string {
+    return readBaseUrl();
+  },
+  get port(): number {
+    return readInt('PORT', 3000, 1, 65535);
+  },
+  get timeoutMs(): number {
+    return readInt('GEMINI_TIMEOUT_MS', 30_000, 1_000, 120_000);
+  },
+  get maxRetries(): number {
+    return readInt('GEMINI_MAX_RETRIES', 2, 0, 5);
+  }
 };
 
 export function assertLiveConfig(): void {
+  void env.mockMode;
+  void env.port;
+  void env.timeoutMs;
+  void env.maxRetries;
+  void env.model;
+  void env.baseUrl;
   if (!env.mockMode && !env.apiKey) {
     throw new Error('MOCK_MODE=false requires GEMINI_API_KEY. Set a key or enable mock mode.');
-  }
-  if (!Number.isInteger(env.port) || env.port < 1 || env.port > 65535) {
-    throw new Error('PORT must be an integer between 1 and 65535.');
   }
 }

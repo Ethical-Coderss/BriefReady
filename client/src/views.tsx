@@ -157,10 +157,10 @@ function AnalysisBody() {
         })}
       </div>
       <div className="requirements-list">
-        {rows.map(([label, requirement]) => {
+        {rows.map(([label, requirement], index) => {
           const status = statusOf(requirement);
           return (
-            <div className="req-row" key={label}>
+            <div className="req-row" key={`${label}-${index}`}>
               <div>
                 <div className="req-label">{label}</div>
                 {requirement.value ? <div className="req-detail">{requirement.value}</div> : null}
@@ -213,6 +213,8 @@ export function QuestionsView() {
       </div>
       {questions.length === 0 ? (
         <Empty title="Questions will appear here" text="After analysis, the questions for this project show up in this list." />
+      ) : shown.length === 0 ? (
+        <Empty title="No questions match this filter" text="Try a different word, or clear the filter to see the full list." />
       ) : (
         <QuestionGroups questions={shown} />
       )}
@@ -291,13 +293,13 @@ function QuestionItem({ question }: { question: Question }) {
           {savingId === question.id ? 'Saving…' : saved ? 'Update answer' : 'Save answer'}
         </button>
       </div>
-      {saved ? <span className="saved-badge">Saved</span> : null}
+      {saved && value.trim() !== saved ? <span className="saved-badge">Unsaved edit</span> : saved ? <span className="saved-badge">Saved</span> : null}
     </article>
   );
 }
 
 export function BriefView() {
-  const { brief, generateBrief, busy, sessionId } = useProject();
+  const { brief, briefStale, generateBrief, busy, sessionId } = useProject();
   return (
     <section data-view="brief">
       <div className="panel-head">
@@ -313,7 +315,12 @@ export function BriefView() {
         </div>
       </div>
       {brief ? <BriefBody brief={brief} /> : (
-        <Empty title="Ready when you are" text="Generate a brief with confirmed facts, open questions, risks and suggestions." />
+        <Empty
+          title={briefStale ? 'Brief needs a refresh' : 'Ready when you are'}
+          text={briefStale
+            ? 'An answer changed, so the previous brief was cleared. Generate it again to use the latest answers.'
+            : 'Generate a brief with confirmed facts, open questions, risks and suggestions.'}
+        />
       )}
     </section>
   );

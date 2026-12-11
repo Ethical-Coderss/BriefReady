@@ -8,6 +8,7 @@ import { classifyProject } from '../services/projectClassifier';
 import type { ProjectSession, QATurn } from '../schemas/project.schema';
 import type { Question } from '../schemas/question.schema';
 import { asyncHandler, ValidationError } from '../utils/errorHandler';
+import { readProcessingNotice } from '../utils/processingNotice';
 import { createSession, getSession, saveSession } from '../utils/sessionStore';
 
 export const projectRoutes = Router();
@@ -30,22 +31,50 @@ function remember(session: ProjectSession, questions: Question[]): Question[] {
   return fresh;
 }
 
-async function recordAnswer(session: ProjectSession, questionId: string, answer: string): Promise<QATurn> {
+const sessionIdSchema = z.string().trim().min(1).max(80);
+const questionIdSchema = z.string().trim().min(1).max(200);
+
+function metaFor(value: object): { notice: string } | undefined {
+  const notice = readProcessingNotice(value);
+  return notice ? { notice } : undefined;
+}
+
+async function recordAnswer(
+  session: ProjectSession,
+  questionId: string,
+  answer: string
+): Promise<{ turn: QATurn; replaced: boolean; removedQuestionIds: string[] }> {
   const question = session.askedQuestions.find((item) => item.id === questionId);
   if (!question) {
     throw new ValidationError(`Question "${questionId}" was not asked in this session. Call /questions first.`);
   }
   const turn: QATurn = { questionId, question: question.text, answer };
-  session.answers.push(turn);
+  const existing = session.answers.findIndex((item) => item.questionId === questionId);
+  const replaced = existing >= 0;
+  if (replaced) session.answers[existing] = turn;
+  else session.answers.push(turn);
+
+  const removedQuestionIds: string[] = [];
+  if (replaced) {
+    session.askedQuestions = session.askedQuestions.filter((item) => {
+      if (item.id === questionId) return true;
+      if (item.category !== 'Follow-up') return true;
+      if (session.answers.some((saved) => saved.questionId === item.id)) return true;
+      removedQuestionIds.push(item.id);
+      return false;
+    });
+  }
+
   if (session.classification) {
     session.requirements = await extractRequirements(session.originalRequest, session.classification, session.answers);
   }
-  return turn;
+  session.brief = null;
+  return { turn, replaced, removedQuestionIds };
 }
 
 const analyseSchema = z.object({
   request: z.string().trim().min(10, 'please describe the project in at least 10 characters').max(20_000),
-  sessionId: z.string().trim().min(1).optional()
+  sessionId: sessionIdSchema.optional()
 });
 
 projectRoutes.post(
@@ -72,7 +101,7 @@ projectRoutes.post(
 );
 
 const questionsSchema = z.object({
-  sessionId: z.string().trim().min(1),
+  sessionId: sessionIdSchema,
   limit: z.number().int().min(1).max(30).optional()
 });
 
@@ -90,17 +119,19 @@ projectRoutes.post(
       requirements: session.requirements,
       answers: session.answers,
       askedIds: session.askedQuestions.map((question) => question.id),
+      askedTexts: session.askedQuestions.map((question) => question.text),
       limit
     });
     remember(session, questions);
     saveSession(session);
-    res.json({ sessionId, questions });
+    const meta = metaFor(questions);
+    res.json({ sessionId, questions, ...(meta ? { meta } : {}) });
   })
 );
 
 const answerSchema = z.object({
-  sessionId: z.string().trim().min(1),
-  questionId: z.string().trim().min(1),
+  sessionId: sessionIdSchema,
+  questionId: questionIdSchema,
   answer: z.string().trim().min(1, 'answer cannot be empty').max(5_000)
 });
 
@@ -109,16 +140,23 @@ projectRoutes.post(
   asyncHandler(async (req, res) => {
     const { sessionId, questionId, answer } = parseBody(answerSchema, req.body);
     const session = getSession(sessionId);
-    const turn = await recordAnswer(session, questionId, answer);
+    const recorded = await recordAnswer(session, questionId, answer);
     saveSession(session);
-    res.json({ sessionId, answer: turn, requirements: session.requirements, answeredQuestionIds: session.answers.map((a) => a.questionId) });
+    res.json({
+      sessionId,
+      answer: recorded.turn,
+      replaced: recorded.replaced,
+      removedQuestionIds: recorded.removedQuestionIds,
+      requirements: session.requirements,
+      answeredQuestionIds: [...new Set(session.answers.map((item) => item.questionId))]
+    });
   })
 );
 
 const followUpSchema = z
   .object({
-    sessionId: z.string().trim().min(1),
-    questionId: z.string().trim().min(1).optional(),
+    sessionId: sessionIdSchema,
+    questionId: questionIdSchema.optional(),
     answer: z.string().trim().min(1).max(5_000).optional()
   })
   .refine((data) => (data.questionId && data.answer) || (!data.questionId && !data.answer), {
@@ -135,11 +173,12 @@ projectRoutes.post(
     const questions = await generateFollowUps(session);
     remember(session, questions);
     saveSession(session);
-    res.json({ sessionId, questions, requirements: session.requirements });
+    const meta = metaFor(questions);
+    res.json({ sessionId, questions, requirements: session.requirements, ...(meta ? { meta } : {}) });
   })
 );
 
-const briefSchema = z.object({ sessionId: z.string().trim().min(1) });
+const briefSchema = z.object({ sessionId: sessionIdSchema });
 
 projectRoutes.post(
   '/brief',
@@ -149,6 +188,7 @@ projectRoutes.post(
     const brief = await generateBrief(session);
     session.brief = brief;
     saveSession(session);
-    res.json({ sessionId, brief });
+    const meta = metaFor(brief);
+    res.json({ sessionId, brief, ...(meta ? { meta } : {}) });
   })
 );

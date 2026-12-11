@@ -12,9 +12,14 @@ type AnalyseResponse = {
   requirements: Requirements;
 };
 
-type QuestionsResponse = { questions?: Question[] };
-type AnswerResponse = { requirements?: Requirements };
-type BriefResponse = { brief: Brief };
+type ApiMeta = { notice?: string };
+type QuestionsResponse = { questions?: Question[]; requirements?: Requirements; meta?: ApiMeta };
+type AnswerResponse = {
+  requirements?: Requirements;
+  replaced?: boolean;
+  removedQuestionIds?: string[];
+};
+type BriefResponse = { brief: Brief; meta?: ApiMeta };
 
 type ProjectApi = {
   view: ViewName;
@@ -39,6 +44,7 @@ type ProjectApi = {
   drafts: Record<string, string>;
   setDraft: (id: string, value: string) => void;
   brief: Brief | null;
+  briefStale: boolean;
   busy: Busy;
   savingId: string | null;
   engineStatus: string;
@@ -80,6 +86,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [brief, setBrief] = useState<Brief | null>(null);
+  const [briefStale, setBriefStale] = useState(false);
   const [busy, setBusy] = useState<Busy>({ analyse: false, followup: false, brief: false });
   const [savingId, setSavingId] = useState<string | null>(null);
   const [engineStatus, setEngineStatus] = useState('Checking the server');
@@ -134,9 +141,11 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       setAnswers({});
       setDrafts({});
       setBrief(null);
+      setBriefStale(false);
       const result = await callApi<QuestionsResponse>('questions', { sessionId: analysis.sessionId, limit: 12 });
       setQuestions(result.questions || []);
       showView('questions');
+      if (result.meta?.notice) toast(result.meta.notice, 'info');
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Request failed');
     } finally {
@@ -150,13 +159,26 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       setError('Enter an answer before saving it.');
       return;
     }
-    if (!sessionId) return;
+    if (!sessionId) {
+      setError('Analyse a project before saving an answer.');
+      return;
+    }
     setError('');
     setSavingId(question.id);
     try {
       const result = await callApi<AnswerResponse>('answer', { sessionId, questionId: question.id, answer });
+      const removed = new Set(result.removedQuestionIds ?? []);
       setAnswers((current) => ({ ...current, [question.id]: answer }));
+      if (removed.size > 0) {
+        setFollowUps((current) => current.filter((item) => !removed.has(item.id)));
+        setQuestions((current) => current.filter((item) => !removed.has(item.id)));
+      }
       if (result.requirements) setRequirements(result.requirements);
+      if (brief) {
+        setBrief(null);
+        setBriefStale(true);
+      }
+      if (result.replaced) toast('Answer updated. Generate follow-ups and the brief again so they use this version.', 'info');
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Request failed');
     } finally {
@@ -165,17 +187,22 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   }
 
   async function generateFollowUps() {
-    if (!sessionId) return;
+    if (!sessionId) {
+      setError('Analyse a project and save an answer before generating follow-ups.');
+      return;
+    }
     setError('');
     setBusy((current) => ({ ...current, followup: true }));
     try {
       const result = await callApi<QuestionsResponse>('follow-up', { sessionId });
+      if (result.requirements) setRequirements(result.requirements);
       const known = new Set([...questions, ...followUps].map((question) => question.id));
       const fresh = (result.questions || []).filter((question) => !known.has(question.id));
       const next = [...followUps, ...fresh];
       setFollowUps(next);
       showView('followups');
-      if (next.length === 0) setError('No new follow-ups were generated for this conversation.');
+      if (result.meta?.notice) toast(result.meta.notice, 'info');
+      if (next.length === 0) toast('No new follow-ups were generated for this conversation.', 'info');
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Request failed');
     } finally {
@@ -184,13 +211,18 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   }
 
   async function generateBrief() {
-    if (!sessionId) return;
+    if (!sessionId) {
+      setError('Analyse a project before generating a brief.');
+      return;
+    }
     setError('');
     setBusy((current) => ({ ...current, brief: true }));
     try {
       const result = await callApi<BriefResponse>('brief', { sessionId });
       setBrief(result.brief);
+      setBriefStale(false);
       showView('brief');
+      if (result.meta?.notice) toast(result.meta.notice, 'info');
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Request failed');
     } finally {
@@ -215,6 +247,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     setAnswers({});
     setDrafts({});
     setBrief(null);
+    setBriefStale(false);
     setRequest('');
     setNotes('');
     setGreeting('');
@@ -246,7 +279,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const api: ProjectApi = {
     view, showView, request, setRequest, notes, setNotes, greeting, setGreeting, closing, setClosing,
     questionSearch, setQuestionSearch, error, sessionId, classification, requirements, questions, followUps,
-    answers, drafts, setDraft, brief, busy, savingId, engineStatus, analyse, saveAnswer, generateFollowUps,
+    answers, drafts, setDraft, brief, briefStale, busy, savingId, engineStatus, analyse, saveAnswer, generateFollowUps,
     generateBrief, resetProject, clearText
   };
 
