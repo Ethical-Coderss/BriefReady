@@ -1,4 +1,4 @@
-import { generateJSON } from '../ai/gemini';
+import { generateJSON, parseModelOutput } from '../ai/gemini';
 import { env } from '../config/env';
 import { getKnowledge } from '../knowledge';
 import { analysisForPrompt, systemPrompt } from '../prompts/systemPrompt';
@@ -83,7 +83,7 @@ export async function extractRequirements(
     systemPrompt('extract'),
     `Client request:\n"""${request}"""\n\nClassification:\n${JSON.stringify(classification)}\n\nQuestion-and-answer history:\n${JSON.stringify(answers)}\n\nReturn the extraction JSON.`
   );
-  return verifyEvidence(requirementExtractionSchema.parse(raw), request, answers);
+  return verifyEvidence(parseModelOutput(requirementExtractionSchema, raw, 'extraction'), request, answers);
 }
 
 function mockExtract(

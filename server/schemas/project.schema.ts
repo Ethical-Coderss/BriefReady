@@ -26,14 +26,26 @@ export const requirementSchema = z.object({
   status: requirementStatusSchema,
   value: z.string().nullable().default(null),
   evidence: z.string().nullable().default(null),
-  note: z.string().default('')
+  // Models often send null for an empty note. Default only fills in a missing key.
+  note: z.string().nullish().transform((value) => value ?? '')
 });
 export type Requirement = z.infer<typeof requirementSchema>;
+
+function asRequirementList(value: unknown): unknown[] {
+  if (value == null) return [];
+  if (Array.isArray(value)) return value;
+  if (typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    if ('status' in record || 'key' in record || 'label' in record) return [record];
+    return Object.values(record);
+  }
+  return [];
+}
 
 export const requirementExtractionSchema = z.object({
   objective: requirementSchema,
   targetAudience: requirementSchema,
-  features: z.array(requirementSchema).default([]),
+  features: z.preprocess(asRequirementList, z.array(requirementSchema)),
   deliverables: requirementSchema,
   designExpectations: requirementSchema,
   technicalPreferences: requirementSchema,

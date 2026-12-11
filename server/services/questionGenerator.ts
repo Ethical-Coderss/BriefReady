@@ -4,6 +4,7 @@ import { knowledgeForCategory } from '../knowledge';
 import { analysisForPrompt, conversationForPrompt, systemPrompt } from '../prompts/systemPrompt';
 import type { QATurn, ProjectClassification, RequirementExtraction } from '../schemas/project.schema';
 import { aiQuestionListSchema, type Priority, type Question } from '../schemas/question.schema';
+import { isClientLanguage } from '../utils/clientLanguage';
 import { makeQuestionId } from '../utils/questionIds';
 
 export interface QuestionInput {
@@ -38,13 +39,15 @@ export async function generateQuestions(input: QuestionInput): Promise<Question[
     try {
       const raw = await generateJSON<unknown>(
         systemPrompt('questions', knowledge),
-        `Client request:\n"""${input.request}"""\n\nAnalysis:\n${analysisForPrompt(input.classification, input.requirements)}\n\nAlready answered:\n${conversationForPrompt([], input.answers)}\n\nAsk up to ${limit} relevant questions.`
+        `Client request:\n"""${input.request}"""\n\nAnalysis:\n${analysisForPrompt(input.classification, input.requirements)}\n\nAlready answered:\n${conversationForPrompt([], input.answers)}\n\nAsk up to ${limit} questions about this request, in everyday words. Include how the main activity should work for the person using it. If they want to track something, ask how they want to follow it. Do not ask about technology or how the app will be built.`
       );
       const parsed = aiQuestionListSchema.parse(raw);
-      const questions = parsed.questions.map((q) => ({
-        ...q,
-        id: makeQuestionId(q.category, q.text)
-      }));
+      const questions = parsed.questions
+        .filter((q) => isClientLanguage(q.text))
+        .map((q) => ({
+          ...q,
+          id: makeQuestionId(q.category, q.text)
+        }));
       if (questions.length > 0) return uniqueSorted(questions, limit, asked);
     } catch (error) {
       // A malformed model response should not destroy the discovery flow.

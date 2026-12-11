@@ -15,6 +15,10 @@ const { generateBrief } = await import('../dist/services/briefGenerator.js');
 const { createSession, saveSession } = await import('../dist/utils/sessionStore.js');
 const { makeQuestionId } = await import('../dist/utils/questionIds.js');
 const { createApp } = await import('../dist/server.js');
+const { DEFAULT_GEMINI_MODEL } = await import('../dist/config/env.js');
+const { requirementExtractionSchema } = await import('../dist/schemas/project.schema.js');
+const { buildGenerationConfig, candidateText, isGemini3OrLater } = await import('../dist/ai/gemini.js');
+const { isClientLanguage } = await import('../dist/utils/clientLanguage.js');
 
 const byId = Object.fromEntries(samples.map((sample) => [sample.id, sample]));
 
@@ -143,13 +147,13 @@ test('all backend endpoints work in mock mode', async (t) => {
   assert.equal(health.mode, 'mock');
 
   const html = await fetch(`${base}/`).then((r) => r.text());
-  assert.match(html, /Analyse project/);
-  const script = await fetch(`${base}/app.js`).then((r) => r.text());
-  assert.match(script, /callApi\('analyse'/);
+  assert.match(html, /id="root"/);
+  const scriptSrc = html.match(/src="(\/assets\/[^"]+\.js)"/);
+  assert.ok(scriptSrc, 'dashboard script is missing');
+  const script = await fetch(`${base}${scriptSrc[1]}`).then((r) => r.text());
+  assert.match(script, /Analyse project/);
+  assert.match(script, /\/api\/project\//);
   assert.ok(!script.includes('GEMINI_API_KEY'), 'frontend must not contain the API key');
-  const uiScript = await fetch(`${base}/ui.js`).then((r) => r.text());
-  assert.match(uiScript, /BriefReadyUI/);
-  assert.match(uiScript, /clipboard/);
 
   const analysed = await post('/api/project/analyse', { request: samples[0].request });
   assert.equal(analysed.status, 200);
@@ -179,4 +183,76 @@ test('all backend endpoints work in mock mode', async (t) => {
   assert.equal(invalid.status, 400);
   const missing = await post('/api/project/brief', { sessionId: 'does-not-exist' });
   assert.equal(missing.status, 404);
+});
+
+test('extraction accepts null notes and a features object from the model', () => {
+  const field = (key, status, value) => ({
+    key,
+    label: key,
+    status,
+    value,
+    evidence: status === 'confirmed' ? value : null,
+    note: null
+  });
+  const parsed = requirementExtractionSchema.parse({
+    objective: field('objective', 'confirmed', 'Sell clothes online'),
+    targetAudience: field('target_audience', 'missing', null),
+    features: {
+      cart: field('cart', 'confirmed', 'cart')
+    },
+    deliverables: field('deliverables', 'unclear', null),
+    designExpectations: field('design', 'unclear', null),
+    technicalPreferences: field('tech', 'unclear', null),
+    budget: field('budget', 'confirmed', '$8000'),
+    timeline: field('timeline', 'confirmed', '8 weeks'),
+    constraints: field('constraints', 'missing', null)
+  });
+  assert.equal(parsed.objective.note, '');
+  assert.equal(parsed.features.length, 1);
+  assert.equal(parsed.features[0].key, 'cart');
+  assert.equal(parsed.features[0].note, '');
+});
+
+test('mobile questions talk to the client and skip build choices', () => {
+  const mobile = JSON.parse(readFileSync(new URL('../server/knowledge/mobile-app.json', import.meta.url), 'utf8'));
+  const texts = [
+    ...mobile.questionCategories.flatMap((group) => group.questions.map((question) => question.text)),
+    ...mobile.followUpRules.map((rule) => rule.question)
+  ];
+  for (const text of texts) {
+    assert.equal(isClientLanguage(text), true, text);
+  }
+  assert.equal(
+    isClientLanguage('Native, cross-platform, or is there an existing codebase we must extend?'),
+    false
+  );
+  assert.equal(isClientLanguage('What backend or APIs will the app talk to?'), false);
+});
+
+test('live Gemini requests target Flash-Lite and ignore thought parts', () => {
+  assert.equal(DEFAULT_GEMINI_MODEL, 'gemini-3.5-flash-lite');
+  assert.equal(isGemini3OrLater('gemini-3.5-flash-lite'), true);
+  assert.equal(isGemini3OrLater('gemini-2.5-flash-lite'), false);
+
+  const modern = buildGenerationConfig('gemini-3.5-flash-lite');
+  assert.equal(modern.responseMimeType, 'application/json');
+  assert.equal(modern.thinkingConfig.thinkingLevel, 'MINIMAL');
+  assert.equal(modern.thinkingConfig.includeThoughts, false);
+  assert.equal(modern.temperature, undefined);
+
+  const legacy = buildGenerationConfig('gemini-2.5-flash-lite');
+  assert.equal(legacy.temperature, 0.2);
+  assert.equal(legacy.thinkingConfig, undefined);
+
+  const text = candidateText({
+    candidates: [{
+      content: {
+        parts: [
+          { text: 'internal reasoning', thought: true },
+          { text: '{"ok":true}' }
+        ]
+      }
+    }]
+  });
+  assert.equal(text, '{"ok":true}');
 });

@@ -10,7 +10,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Express](https://img.shields.io/badge/Express-000000?logo=express&logoColor=white)](https://expressjs.com/)
 [![Zod](https://img.shields.io/badge/Zod-4.x-3E67AF)](https://zod.dev/)
-[![Gemini](https://img.shields.io/badge/Gemini-2.5%20Flash-4285F4?logo=google&logoColor=white)](https://ai.google.dev/)
+[![Gemini](https://img.shields.io/badge/Gemini-3.5%20Flash--Lite-4285F4?logo=google&logoColor=white)](https://ai.google.dev/)
 [![Mock mode](https://img.shields.io/badge/Mock%20mode-built%20in-7C3AED)](#modes-and-configuration)
 
 </div>
@@ -19,14 +19,14 @@
 
 BriefReady is an AI requirement-discovery engine that behaves like a careful business analyst. Instead of filling gaps with guesses, it classifies the project, extracts what the client actually said, asks prioritised questions, follows up on the answers, and produces a brief that separates **confirmed facts** from **AI suggestions**.
 
-It works with a real Gemini key or, out of the box, in a deterministic mock mode that needs no API key and makes no network calls. A ready-to-use dashboard is served by the same Express app at `http://localhost:3000` — no separate frontend build.
+It works with a real Gemini key or, out of the box, in a deterministic mock mode that needs no API key and makes no network calls. The React dashboard is built into the same Express app and served at `http://localhost:3000`.
 
 | | |
 |---|---|
 | **Input** | A vague client message (10–20,000 characters) |
 | **Output** | A structured brief with facts, open questions, risks and labelled recommendations |
 | **Interfaces** | Web dashboard + five JSON REST endpoints |
-| **Modes** | Mock (zero setup) / Live (Gemini 2.5 Flash) |
+| **Modes** | Mock (zero setup) / Live (Gemini 3.5 Flash-Lite) |
 | **Setup** | `npm install && npm start` |
 
 ## Contents
@@ -73,7 +73,9 @@ BriefReady makes the gaps visible before work begins:
 | Two-layer final brief | Deterministic client facts plus clearly labelled AI analysis (acceptance criteria, risks, suggestions) |
 | Strict validation | Every AI response is parsed and validated with Zod; failures fall back to knowledge-based answers |
 | Deterministic mock mode | Keyword scoring + fixed rules produce reproducible results for development and demos |
-| Zero-build dashboard | Plain HTML/CSS/JS served by Express, with inline answers, search, states and a private drafting area |
+| React workspace | Sidebar with Request, Analysis, Questions, Follow-ups, Brief and Notes. Vite builds it into `dist/public` and Express serves it with the API. |
+| Client-language questions | Questions ask what people should be able to do. They do not ask the client to pick a technology, stack or architecture. |
+| Appearance | Light or dark, with blue, green or orange accents. The choice is stored in the browser. |
 | Clipboard toolkit | Copy individual items, sections or full messages; client-facing output hides IDs, priorities, scores and internal notes |
 | Clear error mapping | `400` validation, `404` unknown session, `429` quota, `502` upstream failure, `500` unexpected error |
 
@@ -123,10 +125,10 @@ The Gemini key is read from `.env` by the Node process only and sent as an `x-go
 | Language | TypeScript 5 (strict) | Compiled to CommonJS in `dist/` |
 | Web framework | Express 4 | REST API, static files, error middleware |
 | Validation | Zod 4 | Request bodies and every AI response |
-| AI provider | Gemini 2.5 Flash via REST | JSON-mode generation, no SDK dependency |
-| Frontend | HTML, CSS, vanilla JS | Single-page dashboard, no build step |
+| AI provider | Gemini 3.5 Flash-Lite via REST | JSON-mode generation, no SDK dependency |
+| Frontend | React 19, Vite 8 | Workspace in `client/`, compiled into `dist/public` and served by Express |
 | Configuration | dotenv | Environment-driven setup |
-| Tests | `node:test` | Six smoke tests in mock mode |
+| Tests | `node:test` | Nine smoke tests in mock mode |
 
 ## Project structure
 
@@ -137,12 +139,11 @@ briefready/
 ├── tsconfig.json
 ├── .env.example
 ├── .gitignore
-├── public/                      Static dashboard (no build step)
+├── client/                      React workspace (Vite)
 │   ├── index.html
-│   ├── styles.css
-│   ├── app.js                   API calls, rendering, workflow
-│   └── ui.js                    Copy / clear / confirm utilities
-├── src/
+│   ├── vite.config.mjs          Dev server on 5173; proxies /api and /health to port 3000
+│   └── src/                     Sidebar shell, views, theme, API client
+├── server/                      Node.js API (Express)
 │   ├── server.ts                Express app and startup
 │   ├── config/env.ts            Environment loading and validation
 │   ├── ai/gemini.ts             Gemini REST client (JSON mode, retries, quota errors)
@@ -152,8 +153,8 @@ briefready/
 │   ├── services/                Classifier, extractor, questions, follow-ups, brief
 │   ├── schemas/                 Zod schemas: project, question, brief
 │   ├── routes/project.routes.ts Five POST endpoints
-│   └── utils/                   Errors, question IDs, in-memory sessions
-├── scripts/copy-knowledge.mjs   Copies JSON knowledge and public/ into dist/
+│   └── utils/                   Errors, question IDs, client-language filter, in-memory sessions
+├── scripts/copy-knowledge.mjs   Copies JSON knowledge into dist/
 └── tests/
     ├── sample-projects.json     7 example projects
     └── smoke.test.mjs           Mock-mode unit and endpoint tests
@@ -171,7 +172,7 @@ cp .env.example .env
 npm start
 ```
 
-`npm start` compiles TypeScript, copies static assets into `dist/`, and serves the app at **http://localhost:3000**. The default `.env` has an empty key and `MOCK_MODE=true`, so it works immediately without a Gemini key.
+`npm start` compiles the server, builds the React dashboard into `dist/public`, and serves the app at **http://localhost:3000**. The default `.env` has an empty key and `MOCK_MODE=true`, so it works immediately without a Gemini key.
 
 To use live AI instead:
 
@@ -179,7 +180,7 @@ To use live AI instead:
 2. Set `GEMINI_API_KEY=your_key_here` and `MOCK_MODE=false` in `.env`.
 3. Restart the server.
 
-The default model is `gemini-2.5-flash` (free tier). Override `GEMINI_MODEL` only with another free-tier Flash model. No paid API is used.
+The default model is `gemini-3.5-flash-lite`. `gemini-2.5-flash` was deprecated on 1 December 2026 and is routed to this model. Override `GEMINI_MODEL` only when you intend to use a different model.
 
 Other commands:
 
@@ -187,25 +188,42 @@ Other commands:
 |---|---|
 | `npm start` | Build, then start the server |
 | `npm run start:dist` | Start the already-built `dist/server.js` |
-| `npm run build` | Compile TypeScript and copy assets |
+| `npm run build` | Compile the server and the React dashboard |
+| `npm run dev` | Vite on port 5173 with hot reload. Proxies `/api` and `/health` to port 3000, so the API must already be running |
 | `npm test` | Build and run the smoke tests |
+
+For UI work, run the API and Vite in two terminals:
+
+```bash
+# terminal 1 — build and serve the API
+npm start
+
+# terminal 2 — hot reload for the workspace
+npm run dev
+```
+
+Use **http://localhost:5173** while Vite is running. `npm start` on its own serves the built app at **http://localhost:3000**.
 
 `GET /health` returns `{ "status": "ok", "mode": "mock" | "live", "model": ... }`.
 
 ## Using the dashboard
 
-Open `http://localhost:3000` and work through the six numbered cards:
+Open **http://localhost:3000**, or **http://localhost:5173** when Vite is running. The workspace is a sidebar.
 
-1. **Input** — paste the client's request, or load one of the seven sample projects, then choose **Analyse project**.
-2. **Analysis** — review the detected category, confidence, objective and evidence-backed requirement cards.
-3. **Workspace** — a private drafting area for notes, greeting and closing. Personal notes stay in the browser and are never sent to any API.
-4. **Discovery** — answer questions inline; each answer is saved through `POST /answer` and updates the analysis.
-5. **Adaptive** — choose **Generate follow-ups** to get deeper questions based on those answers.
-6. **Deliverable** — choose **Generate final brief** for the structured brief.
+| View | What you do |
+|---|---|
+| **Request** | Paste the client's message, or load one of the seven sample projects, then choose **Analyse project**. |
+| **Analysis** | Review the detected category, confidence, objective and evidence-backed requirements. |
+| **Questions** | Filter the list, read why each question matters, and save the client's answer. Each save calls `POST /api/project/answer` and refreshes the requirements. |
+| **Follow-ups** | Choose **Generate follow-ups** after a few answers. Earlier questions are not asked again. |
+| **Brief** | Choose **Generate final brief** for confirmed facts, open questions, risks and labelled suggestions. |
+| **Notes** | Draft a greeting, a closing and private notes. Notes stay in this browser and are never sent to an API. |
 
-Copy controls are available for individual items, whole sections and full messages. Client-facing output contains only the greeting, headings, numbered questions and closing — never priorities, reasons, confidence, IDs or AI notes. Clearing a field offers **Undo**; **Reset project** asks you to type `reset` before clearing the screen.
+**Analyse project** classifies the request, loads up to 12 questions, and opens **Questions**. Settings, in the sidebar, switch light or dark and the accent (blue, green or orange). The first visit asks which theme to use; the choice is kept in `localStorage`.
 
-No screenshot assets are bundled in this repository; run the dashboard locally to see the interface.
+Copy controls cover individual items, whole sections and the full client message. That message contains only the greeting, headings, numbered questions and closing — never priorities, reasons, confidence, IDs or notes. Clearing personal notes asks for confirmation and then offers **Undo**. **Reset project** asks you to type `reset` before clearing the screen. The reset clears this browser only; the server session remains until it expires.
+
+No screenshot assets are bundled in this repository; run the app locally to see the interface.
 
 ## API reference
 
@@ -252,7 +270,7 @@ Copy `.env.example` to `.env` and adjust as needed. `.env` is git-ignored.
 | Variable | Default | Meaning |
 |---|---|---|
 | `GEMINI_API_KEY` | empty | Google AI Studio key. Empty → mock mode when `MOCK_MODE` is unset |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Free-tier Flash model used in live mode |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Flash-Lite model used in live mode |
 | `GEMINI_API_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta` | Generative Language API base URL |
 | `MOCK_MODE` | `true` in `.env.example` | `true` = deterministic local engine; `false` = call Gemini (requires a key) |
 | `PORT` | `3000` | Server port (integer 1–65535) |
@@ -275,14 +293,17 @@ With an explicit `MOCK_MODE=false` and no key, startup fails rather than silentl
 npm test
 ```
 
-This builds the project and runs six `node:test` smoke tests in mock mode, covering:
+This builds the project and runs nine `node:test` smoke tests in mock mode, covering:
 
 - classification of all seven sample projects;
 - verbatim evidence on every confirmed requirement;
 - question priority, uniqueness and relevance;
 - follow-ups that adapt to answers without repeating questions;
 - brief structure and fact/suggestion separation;
-- all five endpoints plus `/health`, static assets, and `400` / `404` error cases.
+- all five endpoints plus `/health`, the built workspace, and `400` / `404` error cases;
+- extraction that accepts null notes and a features object from the model;
+- mobile-app questions that stay in client language and reject build-choice wording;
+- live Gemini requests that target Flash-Lite and drop thought parts.
 
 ## Privacy and limitations
 

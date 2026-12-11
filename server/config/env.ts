@@ -9,10 +9,13 @@ const mockFlag = process.env.MOCK_MODE?.trim().toLowerCase();
 // MOCK_MODE=false with no key is an error, so production never silently mocks.
 const mockMode = mockFlag === undefined ? apiKey.length === 0 : mockFlag === 'true';
 
+/** Current Flash-Lite model. gemini-2.5-flash was deprecated on 2026-12-01. */
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+
 export const env = {
   apiKey,
   mockMode,
-  model: process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash',
+  model: process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL,
   baseUrl: (process.env.GEMINI_API_BASE_URL?.trim() || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/$/, ''),
   port: Number(process.env.PORT ?? 3000),
   timeoutMs: Number(process.env.GEMINI_TIMEOUT_MS ?? 30_000),

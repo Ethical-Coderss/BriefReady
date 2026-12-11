@@ -4,6 +4,7 @@ import { knowledgeForCategory, type FollowUpRule } from '../knowledge';
 import { conversationForPrompt, systemPrompt } from '../prompts/systemPrompt';
 import type { ProjectSession } from '../schemas/project.schema';
 import { aiQuestionListSchema, type Priority, type Question } from '../schemas/question.schema';
+import { isClientLanguage } from '../utils/clientLanguage';
 import { makeQuestionId } from '../utils/questionIds';
 
 const PRIORITY_ORDER: Record<Priority, number> = { Critical: 0, Important: 1, Optional: 2 };
@@ -85,10 +86,12 @@ export async function generateFollowUps(session: ProjectSession): Promise<Questi
         `Original client request:\n"""${session.originalRequest}"""\n\nConversation so far:\n${conversationForPrompt(session.askedQuestions, session.answers)}\n\nGenerate 1-4 adaptive follow-up questions that dig into the latest answers.`
       );
       const parsed = aiQuestionListSchema.parse(raw);
-      const questions = parsed.questions.map((q) => ({
-        ...q,
-        id: makeQuestionId(q.category, q.text)
-      }));
+      const questions = parsed.questions
+        .filter((q) => isClientLanguage(q.text))
+        .map((q) => ({
+          ...q,
+          id: makeQuestionId(q.category, q.text)
+        }));
       const fresh = questions.filter((q) => !asked.has(q.id) && q.text.trim());
       if (fresh.length > 0) {
         return fresh.sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]).slice(0, 4);

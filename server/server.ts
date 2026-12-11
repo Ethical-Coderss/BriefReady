@@ -18,7 +18,7 @@ export function createApp(): express.Express {
 
   app.use('/api/project', projectRoutes);
 
-  // Static dashboard, built from public/ into dist/public by npm run build.
+  // React dashboard, built by Vite into dist/public.
   app.use(express.static(path.join(__dirname, 'public')));
 
   app.use((req, res) => {

@@ -4,7 +4,7 @@
     "module": "commonjs",
     "moduleResolution": "node",
     "lib": ["ES2022"],
-    "rootDir": "src",
+    "rootDir": "server",
     "outDir": "dist",
     "strict": true,
     "esModuleInterop": true,
@@ -13,5 +13,5 @@
     "skipLibCheck": true,
     "sourceMap": false
   },
-  "include": ["src/**/*.ts"]
+  "include": ["server/**/*.ts"]
 }

@@ -1,16 +1,49 @@
+import { z } from 'zod';
 import { env } from '../config/env';
 import { GeminiRequestError, QuotaExceededError } from '../utils/errorHandler';
 
+interface GeminiPart {
+  text?: string;
+  thought?: boolean;
+}
+
 interface GeminiResponse {
   candidates?: Array<{
-    content?: { parts?: Array<{ text?: string }> };
+    content?: { parts?: GeminiPart[] };
     finishReason?: string;
   }>;
   error?: { message?: string };
 }
 
-function extractText(data: GeminiResponse): string {
+export interface GenerationConfig {
+  responseMimeType: 'application/json';
+  maxOutputTokens: number;
+  temperature?: number;
+  thinkingConfig?: { thinkingLevel: 'MINIMAL'; includeThoughts: false };
+}
+
+/** Gemini 3+ ignores sampling params and expects thinkingLevel instead of thinkingBudget. */
+export function isGemini3OrLater(model: string): boolean {
+  return /^gemini-([3-9]|\d{2,})/i.test(model.trim());
+}
+
+export function buildGenerationConfig(model: string): GenerationConfig {
+  const config: GenerationConfig = {
+    responseMimeType: 'application/json',
+    maxOutputTokens: 8192
+  };
+  if (isGemini3OrLater(model)) {
+    config.thinkingConfig = { thinkingLevel: 'MINIMAL', includeThoughts: false };
+  } else {
+    config.temperature = 0.2;
+  }
+  return config;
+}
+
+/** Visible answer only. Thought parts are reasoning, not the JSON object. */
+export function candidateText(data: GeminiResponse): string {
   return (data.candidates?.[0]?.content?.parts ?? [])
+    .filter((part) => !part.thought)
     .map((part) => part.text ?? '')
     .join('')
     .trim();
@@ -19,6 +52,19 @@ function extractText(data: GeminiResponse): string {
 function stripCodeFences(text: string): string {
   const fenced = text.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
   return fenced ? fenced[1] : text;
+}
+
+/** Turn a model JSON value into a typed object, or a 502 if the shape is wrong. */
+export function parseModelOutput<T>(schema: z.ZodType<T>, raw: unknown, label: string): T {
+  const result = schema.safeParse(raw);
+  if (!result.success) {
+    const details = result.error.issues
+      .slice(0, 5)
+      .map((issue) => `${issue.path.join('.') || label}: ${issue.message}`)
+      .join('; ');
+    throw new GeminiRequestError(`Gemini returned JSON that does not match the ${label} schema — ${details}`);
+  }
+  return result.data;
 }
 
 /**
@@ -34,10 +80,7 @@ export async function generateJSON<T>(system: string, user: string): Promise<T> 
   const payload = {
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: 'user', parts: [{ text: user }] }],
-    generationConfig: {
-      temperature: 0.2,
-      responseMimeType: 'application/json'
-    }
+    generationConfig: buildGenerationConfig(env.model)
   };
 
   let lastProblem = 'unknown error';
@@ -84,7 +127,7 @@ export async function generateJSON<T>(system: string, user: string): Promise<T> 
       throw new GeminiRequestError(`Gemini API error (${response.status}): ${message}`, response.status);
     }
 
-    const text = extractText(data);
+    const text = candidateText(data);
     if (!text) {
       lastProblem = 'empty model response';
       if (attempt < env.maxRetries) continue;

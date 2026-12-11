@@ -1,0 +1,65 @@
+{
+  "id": "mobile-app",
+  "category": "mobile-app",
+  "label": "Mobile application",
+  "description": "A phone app people install and use, often with sign-in, messages, and information that updates while they are out.",
+  "keywords": ["mobile app", "android app", "ios app", "iphone app", "mobile application", "react native app", "flutter app", "app store", "play store", "mobile application development"],
+  "typicalFeatures": [
+    { "name": "User authentication", "keywords": ["login", "sign up", "authentication", "auth", "register", "account"] },
+    { "name": "Push notifications", "keywords": ["push notification", "notification", "notifications"] },
+    { "name": "User profiles", "keywords": ["profile", "profiles", "settings"] },
+    { "name": "Offline support", "keywords": ["offline", "local storage", "sync"] },
+    { "name": "Camera or media upload", "keywords": ["camera", "photo", "upload", "image", "media"] },
+    { "name": "Location services", "keywords": ["location", "gps", "maps", "geolocation"] },
+    { "name": "In-app purchases or payments", "keywords": ["payment", "purchase", "subscription", "billing", "pay"] },
+    { "name": "Social login", "keywords": ["google login", "facebook login", "apple login", "social login", "oauth"] }
+  ],
+  "questionCategories": [
+    {
+      "name": "Phones",
+      "questions": [
+        { "text": "Should people use this on an iPhone, an Android phone, or both?", "priority": "Critical", "reason": "Which phones are in the first version changes the work." },
+        { "text": "Will people download it themselves, or will you only share it with your own team?", "priority": "Important", "reason": "Who is allowed to install it changes how it is handed out." }
+      ]
+    },
+    {
+      "name": "People and sign-in",
+      "questions": [
+        { "text": "Who will use this, and what is the one thing they must be able to do?", "priority": "Critical", "reason": "The main action decides what the first version has to include." },
+        { "text": "Should people sign in? If yes, how — email, a code sent to their phone, Google, or Apple?", "priority": "Critical", "reason": "Sign-in decides how you know who is using the app." },
+        { "text": "Will your own staff see different options than the people using the app?", "priority": "Important", "reason": "Staff and customers often need different screens." }
+      ]
+    },
+    {
+      "name": "Look and brand",
+      "questions": [
+        { "text": "Do you already have a logo, colours, or screen designs, or should those be created?", "priority": "Important", "reason": "Existing brand material saves design time." }
+      ]
+    },
+    {
+      "name": "What the app should do",
+      "questions": [
+        { "text": "How should someone keep track of this — on a map, in a list, or by a message when it changes?", "priority": "Critical", "reason": "The client should describe the tracking they want, not the technology behind it." },
+        { "text": "Should the app message them when something important happens, and what should that message be about?", "priority": "Important", "reason": "Messages only help if the client names the moment." },
+        { "text": "If their phone has no signal, should they still see the last information, or only when they are online?", "priority": "Important", "reason": "This decides whether the app is useful on the road." }
+      ]
+    },
+    {
+      "name": "Budget and timing",
+      "questions": [
+        { "text": "What budget do you have in mind, and what must be ready in the first version?", "priority": "Critical", "reason": "The first version has to fit the money available." },
+        { "text": "When do you want people to start using it?", "priority": "Important", "reason": "The date decides what can wait until later." }
+      ]
+    }
+  ],
+  "followUpRules": [
+    { "afterQuestionKeywords": ["sign in", "log in", "login"], "answerKeywords": ["yes", "need", "want", "required"], "question": "How should they sign in: email, a code sent to their phone, Google, or Apple?", "priority": "Critical", "reason": "The client needs to choose how people prove who they are." },
+    { "afterQuestionKeywords": ["email", "google", "apple", "code sent"], "answerKeywords": ["google", "email", "phone", "apple", "both", "and", "code"], "question": "Will your own staff sign in differently from everyone else?", "priority": "Important", "reason": "Staff often need a separate way in." },
+    { "afterQuestionKeywords": ["message"], "answerKeywords": ["yes", "need", "want", "bus", "nearby", "alert"], "question": "When should that message be sent, and can the person turn it off?", "priority": "Important", "reason": "The moment and the choice to opt out have to be named." },
+    { "afterQuestionKeywords": ["no signal", "online"], "answerKeywords": ["yes", "last", "still", "offline"], "question": "Which information should still be visible when the phone has no signal?", "priority": "Important", "reason": "Only the information they name is worth keeping on the phone." },
+    { "afterQuestionKeywords": ["photo", "photos", "picture"], "answerKeywords": ["yes", "need", "want"], "question": "Will people add photos, and is there a limit on how many?", "priority": "Important", "reason": "Photos change what the first version has to hold." },
+    { "afterQuestionKeywords": ["iphone", "android", "both"], "answerKeywords": ["both", "iphone", "android"], "question": "Should the iPhone and Android versions look and work the same?", "priority": "Important", "reason": "A shared look is a client choice, not a build choice." }
+  ],
+  "commonMissingRequirements": ["Who is allowed to install the app", "Where the bus information comes from today", "When the app should message someone", "A logo or colours", "What must be in the first version", "What people should still see with no signal"],
+  "dependencies": ["Store developer accounts before release", "Backend API contracts before feature work", "Push credentials before notification testing", "Privacy policy before store submission"]
+}

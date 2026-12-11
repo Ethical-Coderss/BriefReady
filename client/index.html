@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en" data-theme="green">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="BriefReady turns a client request into questions and a brief that quotes what the client actually said." />
+  <title>BriefReady</title>
+  <script>
+    (function () {
+      try {
+        var setup = localStorage.getItem('br-setup');
+        var mode = localStorage.getItem('br-mode');
+        var theme = localStorage.getItem('br-theme');
+        if (setup !== '1' || (mode !== 'light' && mode !== 'dark')) {
+          mode = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.dataset.mode = mode;
+        if (theme === 'green' || theme === 'blue' || theme === 'orange') document.documentElement.dataset.theme = theme;
+      } catch (error) {
+        /* Storage can be blocked. The page still opens on the blue theme. */
+      }
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,640&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="icon" href="/media/mark.svg" />
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+</html>

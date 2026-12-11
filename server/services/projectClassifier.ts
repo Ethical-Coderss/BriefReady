@@ -1,4 +1,4 @@
-import { generateJSON } from '../ai/gemini';
+import { generateJSON, parseModelOutput } from '../ai/gemini';
 import { env } from '../config/env';
 import { scoreKnowledge } from '../knowledge';
 import { systemPrompt } from '../prompts/systemPrompt';
@@ -17,7 +17,7 @@ export async function classifyProject(request: string): Promise<ProjectClassific
     systemPrompt('classify'),
     `Client request:\n"""${request}"""\n\nKeyword hints (may be wrong, judge for yourself):\n${hints || 'none'}`
   );
-  return classificationSchema.parse(raw);
+  return parseModelOutput(classificationSchema, raw, 'classification');
 }
 
 /** Deterministic keyword classifier for mock mode. */

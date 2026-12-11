@@ -6,3 +6,10 @@ dist/
 *.log
 .DS_Store
 coverage/
+
+# machine-local, not shared
+.agents/skills/
+.claude/skills/
+.cursor/skills/
+.hallmark/
+skills-lock.json

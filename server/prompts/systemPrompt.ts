@@ -16,7 +16,14 @@ Hard rules:
 4. Questions must be short, plain-language, specific to this project, and answerable in one or two sentences. Do not force questions from unrelated domains.
 5. Every question needs a priority (Critical = blocks scope/architecture, Important = affects quality or cost, Optional = nice to know) and a one-sentence reason.
 6. Never repeat a question that has already been asked and answered. Follow-ups must dig deeper into an earlier answer.
-7. Output ONLY a single valid JSON object. No markdown fences, no commentary, no trailing text.`;
+7. Output ONLY a single valid JSON object. No markdown fences, no commentary, no trailing text.
+8. Questions are read by the client, not by an engineer. Ask what they want people to be able to do. Do not ask them to choose a technology or a way of building it.
+   Never put these words in a question: native, cross-platform, codebase, API, backend, OTP, Bluetooth, SDK, stack, database, endpoint, framework, architecture, offline storage, OS version.
+   Say "sign in" instead of "authentication". Say "a code sent to their phone" instead of "OTP". Say "iPhone, Android, or both" when you mean phones.
+   If they want both phones, do not ask whether to build one shared app or two separate apps.
+   Good: "Do you already have a logo, colours, or screen designs?"
+   Bad: "Native, cross-platform, or is there an existing codebase we must extend?"
+   Use the knowledge library only as a list of topics. Rewrite every question into everyday language. Never copy a technical question unchanged.`;
 
 const SHAPES: Record<PromptTask, string> = {
   classify: `Return: {"category":one of [${listCategories()}],"confidence":number 0-1,"rationale":"one sentence","signals":["quoted phrases from the request"],"knowledgeId":"matching knowledge id"}`,
@@ -26,7 +33,7 @@ For every status "confirmed", evidence MUST be a verbatim quote from the client 
   questions: `Return: {"questions":[{"category":"category name","text":"the question","priority":"Critical|Important|Optional","reason":"one sentence"}]}
 Ask at most 12 questions. Do not ask anything already answered. Do not ask generic questions unrelated to the request.`,
   followup: `Return: {"questions":[{"category":"category name","text":"the question","priority":"Critical|Important|Optional","reason":"one sentence"}]}
-Ask 1 to 4 follow-ups. Each must directly build on a specific answer already given (for example: "yes, authentication" -> "which login providers?"). Never re-ask an answered question.`,
+Ask 1 to 4 follow-ups. Each must directly build on a specific answer already given (for example: "yes, people should sign in" -> "How should they sign in: email, a code sent to their phone, Google, or Apple?"). Never re-ask an answered question. Keep the same everyday language. Do not introduce technical words.`,
   brief: `Return: {"overview":"facts only, 2-4 sentences","confirmedRequirements":["fact + evidence quote"],"unclearRequirements":["what is implied but not stated"],"missingRequirements":["what was never discussed"],"deliverables":["expected outputs"],"acceptanceCriteria":["testable conditions"],"remainingQuestions":["open questions"],"risks":["risks grounded in the conversation"],"suggestions":["clearly labelled AI recommendations, not client decisions"]}
 Only confirmedRequirements may contain client facts. Put every recommendation in suggestions.`,
 };
