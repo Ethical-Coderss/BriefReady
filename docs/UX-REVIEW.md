@@ -1,5 +1,13 @@
 # BriefReady UX review
 
+## Phase 6A design implementation (12 December 2026)
+
+The warm editorial dashboard is implemented in the existing React workspace. The visual direction follows the supplied `DESIGN (2).md`; the original Renewright image and exported Stitch screens were not available in the repository. The active request, finding, ambiguity, contradiction, clarification, editor, merge, checklist, clipboard, reset and recovery components remain the live UI.
+
+The dashboard now uses a linen canvas, paper panels, espresso sidebar and clarification queue, burnt orange mark, Outfit headings and Geist-first body font stack. Five review counts are derived from the current review: confirmed, unclear, missing, unresolved contradictions and unanswered questions. Navigation anchors point at current sections. At 1024px and below the source and brief stack; narrow layouts move the navigation above the workspace.
+
+This change could not be inspected in a trusted browser: the local Vite server started, but the available embedded browser timed out connecting to `http://localhost:5173/`. No Phase 6A after screenshot, viewport overflow measurement, clipboard read-back, keyboard-only walkthrough, axe scan, or screen-reader check was obtained. Screenshots in `docs/screenshots/` document earlier phases and are not represented as screenshots of this implementation. See [DESIGN-IMPLEMENTATION.md](DESIGN-IMPLEMENTATION.md) for exact verification limits and the manual recovery checklist.
+
 ## Phase 6 verification status (12 December 2026)
 
 The current focused browser could not connect to the local mock server (`ERR_CONNECTION_TIMED_OUT`), so this pass made no new claims about trusted browser behavior. Earlier screenshots and mock-browser scenarios remain historical observations. The capability matrix now marks actual copy/read-back and interactive evidence highlighting as partial pending a trusted browser pass.

@@ -97,8 +97,16 @@ export function Workspace() {
   }
 
   return (
-    <div className="desk-grid">
-        <section className="desk-panel desk-source" aria-labelledby="request-heading">
+    <div className="workspace-content">
+      {generated ? <section className="metrics-strip" aria-label="Current review summary">
+        <Metric label="Confirmed" value={project.confirmedFindings.length} tone="confirmed" />
+        <Metric label="Needs clarity" value={project.unclearFindings.length} tone="unclear" />
+        <Metric label="Still missing" value={project.missingFindings.length} tone="missing" />
+        <Metric label="Contradictions" value={project.contradictions.filter((item) => item.resolution !== 'resolved').length} tone="contradictions" />
+        <Metric label="Open questions" value={questions.filter((question) => !question.answered).length} tone="questions" />
+      </section> : null}
+      <div className="desk-grid">
+        <section className="desk-panel desk-source" id="request-panel" aria-labelledby="request-heading">
           <div className="panel-title">
             <h2 id="request-heading">Client request</h2>
             <p>{project.lockedRequest ? 'This request stays visible while you edit the brief.' : 'Paste one client message, then generate the brief.'}</p>
@@ -205,7 +213,12 @@ export function Workspace() {
           ) : null}
         </section>
       </div>
+    </div>
   );
+}
+
+function Metric({ label, value, tone }: { label: string; value: number; tone: string }) {
+  return <div className={`metric-card metric-${tone}`}><span>{label}</span><strong>{value}</strong></div>;
 }
 
 function SourceColumn({
@@ -323,7 +336,7 @@ function SourceColumn({
         </section>
       ) : null}
 
-      <section className="review-block" aria-labelledby="questions-heading">
+      <section className="review-block clarification-panel" id="clarifications-panel" aria-labelledby="questions-heading">
         <div className="editor-head">
           <h3 id="questions-heading">Questions, optional</h3>
           <button
