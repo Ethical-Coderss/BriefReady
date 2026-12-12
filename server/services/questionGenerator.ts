@@ -71,7 +71,8 @@ function findingQuestions(requirements: RequirementExtraction): Question[] {
       text: conflict.question,
       priority: conflict.certainty === 'definite' ? 'Critical' : 'Important',
       reason: conflict.explanation,
-      relatedId: conflict.id
+      relatedId: conflict.id,
+      answered: false
     });
   }
   for (const item of allRequirements(requirements)) {
@@ -83,7 +84,8 @@ function findingQuestions(requirements: RequirementExtraction): Question[] {
       text,
       priority: priorityFor(item),
       reason: item.note || `This is ${item.status} and it affects planning.`,
-      relatedId: item.key
+      relatedId: item.key,
+      answered: false
     });
   }
   return questions;
@@ -124,7 +126,8 @@ function libraryQuestions(category: ProjectClassification['category']): Question
       text: question.text,
       priority: question.priority,
       reason: question.reason,
-      relatedId: relatedFor(question.text)
+      relatedId: relatedFor(question.text),
+      answered: false
     }))
   );
 }
@@ -148,7 +151,8 @@ export async function generateQuestions(input: QuestionInput): Promise<Question[
       const questions = parsed.questions.map((question) => ({
         ...question,
         id: makeQuestionId(question.category, question.text),
-        relatedId: question.relatedId ?? relatedFor(question.text)
+        relatedId: question.relatedId ?? relatedFor(question.text),
+        answered: question.answered ?? false
       }));
       const selected = selectQuestions([...findingQuestions(input.requirements), ...questions], limit, asked, corpus, askedTexts);
       if (selected.length > 0) return selected;

@@ -27,7 +27,8 @@ function buildQuestion(rule: FollowUpRule): Question {
     text: rule.question,
     priority: rule.priority,
     reason: rule.reason,
-    relatedId: null
+    relatedId: null,
+    answered: false
   };
 }
 
@@ -78,7 +79,8 @@ function tiedToLatestAnswer(session: ProjectSession): Question[] {
     text,
     priority: 'Important',
     reason: 'The last answer needs a more specific detail before it can shape the brief.',
-    relatedId: latest.questionId
+    relatedId: latest.questionId,
+    answered: false
   };
   const asked = new Set(session.askedQuestions.map((item) => item.id));
   if (asked.has(question.id) || !isClientLanguage(question.text)) return [];
@@ -97,7 +99,8 @@ function mockFollowUps(session: ProjectSession): Question[] {
       text: conflict.question,
       priority: conflict.certainty === 'definite' ? 'Critical' : 'Important',
       reason: conflict.explanation,
-      relatedId: conflict.id
+      relatedId: conflict.id,
+      answered: false
     });
   }
 
@@ -123,7 +126,8 @@ function mockFollowUps(session: ProjectSession): Question[] {
       text: question.text,
       priority: question.priority,
       reason: question.reason,
-      relatedId: null
+      relatedId: null,
+      answered: false
     }))
   );
   const related = keepFresh(library, session).filter((question) => relatesToAnswers(question.text, session.answers));
@@ -145,7 +149,8 @@ export async function generateFollowUps(session: ProjectSession): Promise<Questi
         ...question,
         id: makeQuestionId(question.category, question.text),
         category: question.category || 'Follow-up',
-        relatedId: question.relatedId ?? null
+        relatedId: question.relatedId ?? null,
+        answered: question.answered ?? false
       }));
       const related = keepFresh(questions, current).filter((question) => relatesToAnswers(question.text, current.answers));
       if (related.length > 0) return related;

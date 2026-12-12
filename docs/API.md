@@ -59,7 +59,7 @@ Response fields:
 | `confirmed`, `unclear`, `missing` | Findings split by status. A definite unresolved contradiction is not left in `confirmed` |
 | `requirements` | The same extraction object analyse returns, so the analysis screen can reuse it |
 | `evidence` | `{ findingId, label, status, evidence }` for confirmed and unclear findings that have a validated quotation |
-| `ambiguities` | `{ id, label, quotation, reason }` for unclear wording that still has a quote |
+| `ambiguities` | Unclear findings whose quotation is a vague phrase. Each item is `{ id, label, category, quotation, reason, question, evidence }`. `category` is the requirement key. `question` is the suggested clarification. `evidence` is the same `{ sourceType, quotation, sourceId, start, end }` object used on findings |
 | `contradictions` | The contradiction records from extraction |
 | `draft` | The brief below |
 | `checklist` | Deliverables checklist |
@@ -92,7 +92,7 @@ Body: `sessionId`, optional integer `limit` from 1 to 30 (default 12).
 
 Response: `sessionId`, `questions`, `meta`.
 
-Each question has `id`, `category`, `text`, `priority` (`Critical`, `Important`, or `Optional`), and `reason`. The array is ordered by priority. Ids are stable for the same category and text.
+Each question has `id`, `category`, `text`, `priority` (`Critical`, `Important`, or `Optional`), `reason`, `relatedId`, and `answered`. `answered` is `false` on a newly generated question. The array is ordered Critical, then Important, then Optional. Ids are stable for the same category and text. The workspace and the older question view both render that same order.
 
 ### `POST /api/project/answer`
 
@@ -165,7 +165,9 @@ Each requirement is:
 | `evidence` | `null`, or `{ sourceType, quotation, sourceId, start, end }`. `sourceType` is `request` or `answer`. `quotation` is verbatim. `sourceId` is the question id for an answer, otherwise `null`. `start` and `end` are character offsets in that source. Missing requirements use `null`. A quote that is not in the current source is removed |
 | `note` | Why the status is what it is |
 
-`requirements.conflicts` is an array of `{ field, label, statements }` for budget and timeline disagreements. `requirements.contradictions` is the fuller list. Each item has `id`, `category`, `certainty` (`definite` or `potential`), `severity`, `description`, `firstQuotation`, `secondQuotation`, `explanation`, `question`, and `resolution` (`unresolved` or `resolved`). A definite unresolved contradiction is not also stored as a settled confirmed decision.
+`requirements.conflicts` is an array of `{ field, label, statements }` for budget and timeline disagreements. `requirements.contradictions` is the fuller list. Each item has `id`, `category`, `certainty` (`definite` or `potential`), `severity` (`high`, `medium`, or `low`), `description`, `firstQuotation`, `secondQuotation`, `explanation`, `question`, and `resolution` (`unresolved` or `resolved`). A definite unresolved contradiction is not also stored as a settled confirmed decision.
+
+A budget range (`between ₹20,000 and ₹30,000`) and a clear revision (`initially … but our revised budget is …`) are one budget statement, not two conflicting figures. An “or” between two amounts is not a definite contradiction and is not confirmed. Two different calendar launch dates are a definite deadline conflict unless one sentence is a separate milestone (`beta`, `phase`, `soft launch`, `preview`, `milestone`). Browsing offline and syncing later is not an offline-versus-online contradiction. `resolution` becomes `resolved` only when the saved answer matches that contradiction’s question and is not tentative (`maybe`, `not sure`, `I don't know`, and similar wording). The original quotations stay on the record. `POST /api/project/answer` returns `ambiguities` with the rest of the review pack.
 
 Questions include `relatedId`, the requirement key or contradiction id they address. The initial list is at most 8 questions.
 

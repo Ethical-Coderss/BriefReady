@@ -4,7 +4,7 @@ import {
   buildProjectSummary,
   DEFAULT_CLOSING,
   DEFAULT_GREETING,
-  groupQuestions,
+  questionsByPriority,
   PLACEHOLDER,
   prettyCategory,
   evidenceQuote,
@@ -249,21 +249,8 @@ export function FollowUpsView() {
 
 function QuestionGroups({ questions }: { questions: Question[] }) {
   return (
-    <div className="question-groups">
-      {groupQuestions(questions).map(([category, items]) => (
-        <div className="question-group" key={category}>
-          <div className="question-group-head">
-            <span>{category}</span>
-            <span>
-              {items.length} question{items.length === 1 ? '' : 's'}{' '}
-              <CopyButton text={sectionText(category, items.map((question) => question.text))} label="Copy section" className="btn-ghost btn-xs" />
-            </span>
-          </div>
-          <div className="question-list">
-            {items.map((question) => <QuestionItem key={question.id} question={question} />)}
-          </div>
-        </div>
-      ))}
+    <div className="question-list">
+      {questionsByPriority(questions).map((question) => <QuestionItem key={question.id} question={question} />)}
     </div>
   );
 }
@@ -277,6 +264,7 @@ function QuestionItem({ question }: { question: Question }) {
       <div className="q-head">
         <span className="q-cat">{question.category}</span>
         <span className={`priority priority-${priorityClass(question.priority)}`}>{question.priority}</span>
+        <span className="muted">{question.answered ? 'Answered' : 'Not answered yet'}</span>
         <CopyIconButton text={question.text} label="question" />
       </div>
       <p className="q-text">{question.text}</p>

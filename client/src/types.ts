@@ -60,6 +60,17 @@ export type Question = {
   text: string;
   reason?: string;
   relatedId?: string | null;
+  answered?: boolean;
+};
+
+export type Ambiguity = {
+  id: string;
+  label: string;
+  category?: string;
+  quotation: string;
+  reason: string;
+  question?: string;
+  evidence?: Evidence | null;
 };
 
 export type ChecklistItem = {

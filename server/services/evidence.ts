@@ -8,8 +8,9 @@ export interface LocatedQuote {
 
 const ALLOWED_EXTRA = new Set(['required', 'client', 'project', 'need', 'needs', 'needed', 'request', 'requested']);
 const VAGUE_ONLY = new Set(['modern', 'clean', 'sleek', 'beautiful', 'elegant', 'simple', 'nice', 'minimal', 'quickly', 'soon', 'asap', 'urgent', 'shortly', 'cheap', 'affordable']);
-export const VAGUE_DESIGN_WORD = /\b(modern|clean|sleek|beautiful|elegant|simple|nice|minimal)\b/i;
+export const VAGUE_DESIGN_WORD = /\b(modern|clean|sleek|beautiful|elegant|simple|nice|minimal|professional|user-friendly|user friendly|easy to use)\b/i;
 export const VAGUE_TIME_WORD = /\b(quickly|soon|asap|as soon as possible|urgent|shortly)\b/i;
+export const VAGUE_QUALITY_WORD = /\b(scalable|high performance|secure|affordable)\b/i;
 
 export function evidenceText(evidence: Requirement['evidence'] | string | null | undefined): string {
   if (!evidence) return '';

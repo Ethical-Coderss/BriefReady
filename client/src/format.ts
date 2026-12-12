@@ -93,9 +93,15 @@ export function priorityClass(priority?: string) {
   return 'optional';
 }
 
+const PRIORITY_RANK: Record<string, number> = { Critical: 0, Important: 1, Optional: 2 };
+
+export function questionsByPriority(questions: Question[]) {
+  return [...questions].sort((left, right) => (PRIORITY_RANK[left.priority || 'Optional'] ?? 3) - (PRIORITY_RANK[right.priority || 'Optional'] ?? 3));
+}
+
 export function groupQuestions(questions: Question[]) {
   const groups = new Map<string, Question[]>();
-  for (const question of questions) {
+  for (const question of questionsByPriority(questions)) {
     const key = question.category || 'General';
     const list = groups.get(key);
     if (list) list.push(question);

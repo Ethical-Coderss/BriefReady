@@ -253,12 +253,40 @@ function Review({
       <FindingGroup id="findings-unclear" title="Unclear requirements" kind="unclear" items={project.unclearFindings} selected={selected} choose={choose} />
       <FindingGroup id="findings-missing" title="Missing decisions" kind="missing" items={project.missingFindings} selected={selected} choose={choose} />
 
+      {project.ambiguities.length > 0 ? (
+        <section id="ambiguities" className="review-block" aria-labelledby="ambiguities-heading">
+          <h3 id="ambiguities-heading">Ambiguous wording</h3>
+          {project.ambiguities.map((item) => (
+            <article className="conflict" key={item.id}>
+              <p className="conflict-label"><StatusIcon kind="unclear" /> {item.label}</p>
+              <p>{item.reason}</p>
+              <p>
+                <button
+                  type="button"
+                  className="quote-btn"
+                  onClick={() => choose({
+                    key: item.category || item.id,
+                    label: item.label,
+                    status: 'unclear',
+                    note: item.reason,
+                    evidence: item.evidence || { sourceType: 'request', quotation: item.quotation }
+                  })}
+                >
+                  {item.quotation}
+                </button>
+              </p>
+              {item.question ? <p>{item.question}</p> : null}
+            </article>
+          ))}
+        </section>
+      ) : null}
+
       {project.contradictions.length > 0 ? (
         <section id="contradictions" className="review-block" aria-labelledby="contradictions-heading">
           <h3 id="contradictions-heading">Contradictions</h3>
           {project.contradictions.map((item) => (
             <article className="conflict" key={item.id}>
-              <p className="conflict-label"><StatusIcon kind="conflict" /> {item.certainty === 'definite' ? 'Definite conflict' : 'Possible tension'} · {item.resolution || 'unresolved'}</p>
+              <p className="conflict-label"><StatusIcon kind="conflict" /> {item.certainty === 'definite' ? 'Definite conflict' : 'Possible tension'} · {item.severity || 'medium'} severity · {item.resolution || 'unresolved'}</p>
               <p>{item.description}</p>
               <p>
                 <button
@@ -315,6 +343,7 @@ function Review({
               <li key={question.id}>
                 <div className="question-top">
                   <span className={`priority priority-${(question.priority || 'optional').toLowerCase()}`}>{question.priority || 'Optional'}</span>
+                  <span className="muted">{question.answered ? 'Answered' : 'Not answered yet'}</span>
                   <button className="btn btn-ghost btn-xs" type="button" onClick={() => void copyText(question.text, 'question')}>Copy</button>
                 </div>
                 <p>{question.text}</p>

@@ -54,13 +54,59 @@ function normalAmount(value: string): string {
   return value.toLowerCase().replace(/around|about|approximately|approx\.?|under|up to|roughly|near/g, '').replace(/[\s,]/g, '');
 }
 
+function moneyAmounts(sentence: string): string[] {
+  return [...sentence.matchAll(new RegExp(MONEY.source, 'gi'))].map((match) => match[0].trim());
+}
+
+function isBudgetRange(sentence: string, amounts: string[]): boolean {
+  if (amounts.length < 2) return false;
+  return /\bbetween\b|\bfrom\b[^.]{0,48}\bto\b|\b(up to|at most|no more than|maximum)\b/i.test(sentence);
+}
+
+function isBudgetAlternative(sentence: string, amounts: string[]): boolean {
+  return amounts.length >= 2 && /\bor\b/i.test(sentence) && !/\bbetween\b/i.test(sentence);
+}
+
+function revisedAmount(sentence: string, amounts: string[]): string | null {
+  if (amounts.length < 2) return null;
+  if (!/\b(revised|updated|instead)\b|\binitially\b[^.]{0,80}\bbut\b/i.test(sentence)) return null;
+  const marker = sentence.search(/\b(revised|updated|instead)\b|\bbut\b/i);
+  const later = moneyAmounts(marker >= 0 ? sentence.slice(marker) : sentence);
+  return later.at(-1) ?? amounts.at(-1) ?? null;
+}
+
+function rangePhrase(sentence: string, amounts: string[]): string | null {
+  if (!isBudgetRange(sentence, amounts)) return null;
+  const start = sentence.indexOf(amounts[0]);
+  const last = amounts[amounts.length - 1];
+  const end = sentence.indexOf(last);
+  if (start < 0 || end < 0) return null;
+  return sentence.slice(start, end + last.length);
+}
+
+/** One statement per sentence: a range, a revision, alternatives, or each firm figure. */
+export function budgetStatements(sentence: string): string[] {
+  const amounts = moneyAmounts(sentence);
+  if (amounts.length === 0 || isBudgetAlternative(sentence, amounts)) return [];
+  const range = rangePhrase(sentence, amounts);
+  if (range) return [range];
+  const revised = revisedAmount(sentence, amounts);
+  if (revised) return [revised];
+  return amounts;
+}
+
+export function answerSettlesConflict(answer: string): boolean {
+  const text = answer.trim();
+  if (text.length < 8) return false;
+  return !/\b(might|maybe|perhaps|possibly|not sure|unsure|undecided|don't know|do not know|no idea|tbd|to be decided)\b/i.test(text);
+}
+
 function budgetHits(text: string): Hit[] {
   const hits: Hit[] = [];
   const seen = new Set<string>();
   for (const sentence of sentences(text)) {
     if (!/\bbudget\b/i.test(sentence) || /\b(might|maybe|not sure|not decided|undecided)\b/i.test(sentence)) continue;
-    for (const match of sentence.matchAll(new RegExp(MONEY.source, 'gi'))) {
-      const value = match[0].trim();
+    for (const value of budgetStatements(sentence)) {
       const key = normalAmount(value);
       if (seen.has(key)) continue;
       seen.add(key);
@@ -71,17 +117,23 @@ function budgetHits(text: string): Hit[] {
   return hits;
 }
 
+const CALENDAR = /\b(?:by|before|on|until)\s+\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?:\.|,)?(?:\s+\d{4})?\b|\b\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?:\.|,)?(?:\s+\d{4})?\b|\b\d{4}-\d{2}-\d{2}\b/i;
+const MILESTONE = /\b(beta|phase\s+\d|milestone|preview|soft launch)\b/i;
+
 function deadlineHits(text: string): Hit[] {
   const hits: Hit[] = [];
   const seen = new Set<string>();
   for (const sentence of sentences(text)) {
     if (!DELIVERY.test(sentence) || /\b(might|maybe|not sure|not decided)\b/i.test(sentence)) continue;
+    if (MILESTONE.test(sentence)) continue;
     const duration = sentence.match(DURATION);
-    if (!duration?.[1]) continue;
-    const key = duration[1].toLowerCase().replace(/\s+/g, ' ');
+    const date = sentence.match(CALENDAR);
+    const value = duration?.[1] || date?.[0]?.trim();
+    if (!value) continue;
+    const key = value.toLowerCase().replace(/\s+/g, ' ');
     if (seen.has(key)) continue;
     seen.add(key);
-    const located = locateQuotation(text, duration[1]);
+    const located = locateQuotation(text, value);
     if (located) hits.push({ quotation: located.quotation });
   }
   return hits;
@@ -239,6 +291,6 @@ export function detectContradictions(request: string, answers: QATurn[] = []): C
 
   return found.map((item) => ({
     ...item,
-    resolution: answers.some((turn) => turn.question.trim().toLowerCase() === item.question.trim().toLowerCase()) ? 'resolved' : 'unresolved'
+    resolution: answers.some((turn) => turn.question.trim().toLowerCase() === item.question.trim().toLowerCase() && answerSettlesConflict(turn.answer)) ? 'resolved' : 'unresolved'
   }));
 }

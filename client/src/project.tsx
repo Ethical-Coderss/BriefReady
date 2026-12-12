@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { callApi } from './api';
 import { VIEWS } from './format';
-import type { Brief, ChecklistItem, Classification, Contradiction, DraftBrief, Health, Question, Requirement, Requirements, ViewName } from './types';
+import type { Ambiguity, Brief, ChecklistItem, Classification, Contradiction, DraftBrief, Health, Question, Requirement, Requirements, ViewName } from './types';
 import { useUi } from './ui';
 import {
   acceptConflicts,
@@ -34,6 +34,7 @@ type ReviewResponse = AnalyseResponse & {
   unclear?: Requirement[];
   missing?: Requirement[];
   contradictions?: Contradiction[];
+  ambiguities?: Ambiguity[];
   meta?: { notice?: string };
 };
 
@@ -50,6 +51,7 @@ type AnswerResponse = {
   unclear?: Requirement[];
   missing?: Requirement[];
   contradictions?: Contradiction[];
+  ambiguities?: Ambiguity[];
   originalRequest?: string;
 };
 
@@ -88,6 +90,7 @@ type ProjectApi = {
   unclearFindings: Requirement[];
   missingFindings: Requirement[];
   contradictions: Contradiction[];
+  ambiguities: Ambiguity[];
   briefStale: boolean;
   busy: Busy;
   savingId: string | null;
@@ -191,6 +194,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const [unclearFindings, setUnclearFindings] = useState<Requirement[]>([]);
   const [missingFindings, setMissingFindings] = useState<Requirement[]>([]);
   const [contradictions, setContradictions] = useState<Contradiction[]>([]);
+  const [ambiguities, setAmbiguities] = useState<Ambiguity[]>([]);
   const [briefStale, setBriefStale] = useState(false);
   const [busy, setBusy] = useState<Busy>({ analyse: false, followup: false, brief: false });
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -285,6 +289,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     setUnclearFindings([]);
     setMissingFindings([]);
     setContradictions([]);
+    setAmbiguities([]);
     setBriefStale(false);
     setLockedRequest(null);
     setError('');
@@ -296,6 +301,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     if (pack.unclear) setUnclearFindings(pack.unclear);
     if (pack.missing) setMissingFindings(pack.missing);
     if (pack.contradictions) setContradictions(pack.contradictions);
+    if (pack.ambiguities) setAmbiguities(pack.ambiguities);
     if (!pack.draft) return [];
     const facts = factsFrom([...(pack.confirmed || []), ...(pack.unclear || []), ...(pack.missing || [])]);
     const incomingDoc = documentFromReview({ draft: pack.draft, facts, suggestions: pack.suggestions });
@@ -362,6 +368,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       setUnclearFindings(review.unclear || []);
       setMissingFindings(review.missing || []);
       setContradictions(review.contradictions || []);
+      setAmbiguities(review.ambiguities || []);
       setBrief(briefFromReview(review));
       setBriefStale(false);
       absorb(review, 'replace');
@@ -394,9 +401,11 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       if (!shouldApplyResponse(sessionAtStart, sessionRef.current, epoch, epochRef.current)) return;
       const removed = new Set(result.removedQuestionIds ?? []);
       setAnswers((current) => ({ ...current, [question.id]: answer }));
+      setQuestions((current) => current
+        .map((item) => item.id === question.id ? { ...item, answered: true } : item)
+        .filter((item) => !removed.has(item.id)));
       if (removed.size > 0) {
         setFollowUps((current) => current.filter((item) => !removed.has(item.id)));
-        setQuestions((current) => current.filter((item) => !removed.has(item.id)));
       }
       const nextConflicts = absorb(result, 'merge');
       setBriefStale(false);
@@ -571,7 +580,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const api: ProjectApi = {
     view, showView, request, setRequest, notes, setNotes, greeting, setGreeting, closing, setClosing,
     questionSearch, setQuestionSearch, error, sessionId, classification, requirements, questions, followUps,
-    answers, drafts, setDraft, brief, draft, document, checklist, conflicts, lockedRequest, confirmedFindings, unclearFindings, missingFindings, contradictions, briefStale, busy, savingId, engineStatus, analyse, saveAnswer, generateFollowUps,
+    answers, drafts, setDraft, brief, draft, document, checklist, conflicts, lockedRequest, confirmedFindings, unclearFindings, missingFindings, contradictions, ambiguities, briefStale, busy, savingId, engineStatus, analyse, saveAnswer, generateFollowUps,
     generateBrief, resetProject, startNewReview, tryExample, updateDocument, updateChecklist, acceptConflict, acceptAllConflicts, keepConflicts, clearText
   };
 

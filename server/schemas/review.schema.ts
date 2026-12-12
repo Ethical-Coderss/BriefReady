@@ -7,8 +7,11 @@ export const TO_BE_CONFIRMED = 'To be confirmed';
 export const ambiguitySchema = z.object({
   id: z.string(),
   label: z.string(),
+  category: z.string().default(''),
   quotation: z.string(),
-  reason: z.string()
+  reason: z.string(),
+  question: z.string().default(''),
+  evidence: evidenceSchema.nullable().default(null)
 });
 export type AmbiguityFinding = z.infer<typeof ambiguitySchema>;
 

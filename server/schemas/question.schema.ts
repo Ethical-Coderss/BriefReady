@@ -9,7 +9,8 @@ export const questionSchema = z.object({
   text: z.string(),
   priority: prioritySchema,
   reason: z.string(),
-  relatedId: z.string().nullable().default(null)
+  relatedId: z.string().nullable().default(null),
+  answered: z.boolean().default(false)
 });
 export type Question = z.infer<typeof questionSchema>;
 

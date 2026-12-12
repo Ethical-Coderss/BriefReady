@@ -13,8 +13,8 @@ import {
   type RequirementExtraction,
   type RequirementStatus
 } from '../schemas/project.schema';
-import { detectContradictions } from './contradictionDetector';
-import { evidenceText, finalizeEvidence, VAGUE_DESIGN_WORD, VAGUE_TIME_WORD } from './evidence';
+import { answerSettlesConflict, budgetStatements, detectContradictions } from './contradictionDetector';
+import { evidenceText, finalizeEvidence, VAGUE_DESIGN_WORD, VAGUE_QUALITY_WORD, VAGUE_TIME_WORD } from './evidence';
 import { clauseContaining, isHedged, isNegated, mentionsKeyword, sentences } from '../utils/text';
 
 const WEAK_KEYWORDS = new Set([
@@ -233,7 +233,7 @@ function firmBudgets(text: string): Array<{ value: string; sentence: string }> {
   const found: Array<{ value: string; sentence: string }> = [];
   for (const sentence of sentences(text)) {
     if (!/\bbudget\b/i.test(sentence) || isHedged(sentence) || budgetStance(sentence)) continue;
-    for (const amount of amountsIn(sentence)) {
+    for (const amount of budgetStatements(sentence)) {
       if (!isNegated(sentence, amount)) found.push({ value: amount.trim(), sentence });
     }
   }
@@ -253,6 +253,40 @@ function firmDeadlines(text: string): Array<{ value: string; sentence: string }>
 
 function quoteOf(items: Array<{ sentence: string }>): string {
   return [...new Set(items.map((item) => item.sentence))].join(' | ');
+}
+
+function vagueWordIsDefined(text: string, word: string): boolean {
+  const sentence = sentences(text).find((item) => new RegExp(`\\b${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(item));
+  if (!sentence) return false;
+  return /\b(meaning|means|defined as|which means|by which|specifically)\b/i.test(sentence);
+}
+
+function concreteQuality(sentence: string): boolean {
+  return /\b(https|tls|encrypt|password|two-factor|2fa|oauth|wcag|rbac|milliseconds|requests per)\b/i.test(sentence);
+}
+
+function applyVagueSlots(extraction: RequirementExtraction, request: string): RequirementExtraction {
+  let next = extraction;
+  if (next.technicalPreferences.status === 'missing') {
+    const match = request.match(VAGUE_QUALITY_WORD);
+    const word = match?.[1] || match?.[0];
+    if (word && !vagueWordIsDefined(request, word)) {
+      const sentence = sentences(request).find((item) => item.toLowerCase().includes(word.toLowerCase()));
+      if (sentence && !concreteQuality(sentence) && word.toLowerCase() !== 'affordable') {
+        next = {
+          ...next,
+          technicalPreferences: unclear('technical_preferences', 'Technical preferences', 'This quality word does not name a technical limit.', word)
+        };
+      }
+    }
+  }
+  if (next.budget.status === 'missing' && /\baffordable\b/i.test(request) && !vagueWordIsDefined(request, 'affordable')) {
+    next = {
+      ...next,
+      budget: unclear('budget', 'Budget', 'Affordable does not name an amount.', 'affordable')
+    };
+  }
+  return next;
 }
 
 function answerIsTentative(answer: string): boolean {
@@ -301,7 +335,7 @@ function extractTimeline(text: string): Requirement {
   }
   if (undecided) return unclear('timeline', 'Timeline', 'A delivery date was discussed, but it was not committed.', undecided);
   const vagueTime = text.match(VAGUE_TIME_WORD);
-  if (vagueTime) {
+  if (vagueTime && !vagueWordIsDefined(text, vagueTime[1] ?? vagueTime[0])) {
     return unclear('timeline', 'Timeline', 'This timing word is not a delivery date.', vagueTime[1] ?? vagueTime[0]);
   }
   return absent('timeline', 'Timeline', 'No delivery date was stated.');
@@ -327,7 +361,7 @@ function extractDesign(text: string): Requirement {
     return unclear('design_expectations', 'Design expectations', 'Design wording is present, but it is not a firm decision.', hinted);
   }
   const vagueDesign = text.match(VAGUE_DESIGN_WORD);
-  if (vagueDesign && !DESIGN.test(text)) {
+  if (vagueDesign && !DESIGN.test(text) && !vagueWordIsDefined(text, vagueDesign[1] ?? vagueDesign[0])) {
     return unclear('design_expectations', 'Design expectations', 'This wording is too vague to confirm a visual direction.', vagueDesign[1] ?? vagueDesign[0]);
   }
   return absent('design_expectations', 'Design expectations', 'No design expectations were stated.');
@@ -829,7 +863,7 @@ export async function extractRequirements(
   const reconciled = addOpenGaps(reconcileExtraction(extracted, request, current), request, classification);
   const contradictions = detectContradictions(request, current).map((item) => ({
     ...item,
-    resolution: current.some((turn) => turn.question.trim().toLowerCase() === item.question.trim().toLowerCase())
+    resolution: current.some((turn) => turn.question.trim().toLowerCase() === item.question.trim().toLowerCase() && answerSettlesConflict(turn.answer))
       ? 'resolved' as const
       : item.resolution
   }));
@@ -872,11 +906,11 @@ export async function extractRequirements(
       label: item.description,
       statements: [item.firstQuotation, item.secondQuotation]
     }));
-  return finalizeEvidence({
+  return finalizeEvidence(applyVagueSlots({
     ...guarded,
     conflicts: conflicts.length > 0 ? conflicts : guarded.conflicts,
     contradictions
-  }, request, current);
+  }, request), request, current);
 }
 
 export function allRequirements(extraction: RequirementExtraction): Requirement[] {

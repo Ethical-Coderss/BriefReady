@@ -18,6 +18,8 @@ Every confirmed or unclear finding carries an evidence object: `sourceType` (`re
 
 The workspace highlights a quotation in the original request only when the offsets match, or when an exact `indexOf` of that quotation succeeds. Answer-sourced quotations are not painted onto the request.
 
+A vague word that the same sentence defines (`meaning`, `means`, `defined as`, `which means`, `by which`, `specifically`) is not stored as an ambiguity. Words such as `professional`, `user-friendly`, `easy to use`, `scalable`, `high performance`, `secure`, and `affordable` become unclear findings only when that slot is still empty and the sentence does not already name a concrete control.
+
 ### Source
 
 - `server/services/evidence.ts`
@@ -41,6 +43,7 @@ Screenshot: `docs/screenshots/briefready-vague.png`.
 ### Test evidence
 
 - `tests/improvements.test.mjs` and `tests/improvements-live.test.mjs`: vague words stay unconfirmed, a fabricated quotation is removed, and a quote from a replaced answer is dropped. The live file stubs `fetch`. It does not call Gemini.
+- `tests/phase2-gaps.test.mjs`: “modern, by which we mean…” does not produce an ambiguity whose quotation is `modern`. “Build a modern website quickly.” returns ambiguity records for `modern` and `quickly`, each with a category, a question, and offsets that slice back to the word.
 - `tests/evaluation.test.mjs`, mock dataset, 12 December 2026: 69 confirmed items, valid quotation rate 1, unsupported confirmed rate 0, 129 missing items and none of them had evidence.
 - Live Gemini sample in [QA-REPORT.md](QA-REPORT.md): on the 18 successful responses, 36 confirmed items had valid quotations and the unsupported confirmed rate was 0. That check is the API after the server’s evidence gate, not a raw dump of the model.
 
@@ -60,9 +63,18 @@ A request can demand two things that cannot both be true. Picking one silently h
 
 `detectContradictions` in `server/services/contradictionDetector.ts` returns a record with two verbatim quotations, a certainty (`definite` or `potential`), an explanation, a suggested question, and a resolution. It does not choose a winner.
 
-Definite pairs coded today: entirely offline against mandatory live connectivity, two budget figures, two delivery dates, iOS-only against Android-only, both sides assigned to write all the content, payments both declined and required, and “existing brand only” against “invent a new brand”. “Quickly” beside a long date is `potential`. Compatible statements, such as mobile and desktop together, are not flagged.
+Definite pairs coded today: entirely offline against mandatory live connectivity, two separate budget figures, two delivery durations, two calendar launch dates, iOS-only against Android-only, both sides assigned to write all the content, payments both declined and required, and “existing brand only” against “invent a new brand”. “Quickly” beside a long date is `potential`. Compatible statements, such as mobile and desktop together, or browsing offline and syncing when the connection returns, are not flagged.
 
-An unresolved definite conflict is kept out of the settled brief. The conflicting field stays “To be confirmed”. Resolution flips when the client answers that conflict’s question. For the offline question, the answer is then stored as the constraints line with `sourceType: "answer"`.
+These are not definite contradictions:
+
+- `Budget is between ₹20,000 and ₹30,000.` The budget is confirmed as that range.
+- `We initially planned ₹20,000, but our revised budget is ₹30,000.` The revised amount is confirmed.
+- `The budget is ₹20,000 or ₹30,000.` Neither amount is confirmed, and there is no definite budget conflict.
+- `The beta must launch on 20 December. The final website must launch on 30 December.` The dates are different milestones, so there is no definite deadline conflict. The timeline stays unconfirmed.
+
+`The website must launch on 20 December. The final website must launch on 30 December.` is a definite deadline conflict. The timeline field stays “To be confirmed”.
+
+An unresolved definite conflict is kept out of the settled brief. The conflicting field stays “To be confirmed”. Resolution becomes `resolved` only when the answer matches that conflict’s question and is not tentative. “I am not sure yet about this.” leaves the conflict unresolved. A clear answer such as “The site must work offline.” stores that sentence as the constraints line with `sourceType: "answer"`. The original quotations stay on the contradiction record. The workspace shows certainty, severity, resolution, and both quotations.
 
 ### Source
 
@@ -83,6 +95,7 @@ Screenshot: `docs/screenshots/briefready-contradiction.png`.
 
 - `tests/improvements.test.mjs`: the offline pair is definite, both quotes are present, and a compatible mobile-and-desktop request is not flagged.
 - `tests/qa-functional.test.mjs`: answering “The site must work offline.” sets `draft.constraints` to that sentence, `resolution` to `resolved`, and the evidence source to `answer`.
+- `tests/phase2-gaps.test.mjs`: the range and the revision are single confirmed budgets; the “or” choice is not confirmed; 20 December against 30 December is a definite conflict; a beta date against a final date is not; browsing offline and syncing later is not a constraint conflict; a tentative answer does not resolve the offline conflict.
 - Mock evaluation: the offline, two-deadline, and two-budget cases each returned one definite contradiction, and the cases labelled with none returned none.
 - Live sample: those same three definite cases were detected on the successful responses, and the other 15 successful cases labelled as no definite conflict returned none. One of the 19 live requests failed before scoring (`mobile-appointments`, HTTP 502).
 
@@ -90,7 +103,8 @@ Screenshot: `docs/screenshots/briefready-contradiction.png`.
 
 - Only the pairs named above are detected. A new kind of conflict is not inferred.
 - “Quickly” next to a long date is a tension, not proof.
-- Answering a different question does not resolve the conflict. The question text has to match.
+- Answering a different question does not resolve the conflict. The question text has to match, and the answer has to settle it.
+- A range is recognised from `between`, `from … to`, or a maximum phrase that contains two amounts in one sentence. Two amounts in two sentences remain a conflict.
 
 ## 3. Priority-based clarification
 
@@ -108,14 +122,17 @@ A long questionnaire hides the decision that blocks an estimate. Asking again fo
 | Important | Changes what the client will get |
 | Optional | Useful, and not required for a first plan |
 
-The list is ordered Critical, then Important, then Optional. Each question has a reason and a `relatedId`. Wording stays in everyday language. Follow-ups prefer an unresolved contradiction before library follow-ups.
+The list is ordered Critical, then Important, then Optional. Each question has a reason, a `relatedId`, and `answered`. Wording stays in everyday language. Follow-ups prefer an unresolved contradiction before library follow-ups.
+
+Ambiguous wording is its own list on the review, not only an unclear finding. Each ambiguity has a stable id, the exact phrase, the requirement category, why it is undefined, the evidence object, and a suggested question. The workspace shows that list above the contradictions. The question list on the workspace, and the older grouped view, both place every Critical question before Important and Optional questions. A saved answer marks that question `answered` in the browser.
 
 ### Source
 
 - `server/services/questionGenerator.ts`
 - `server/services/followUpGenerator.ts`
 - `server/utils/coverage.ts`
-- `client/src/workspace.tsx` (question list, copy, optional answer)
+- `client/src/workspace.tsx` (question list, ambiguity list, copy, optional answer)
+- `client/src/views.tsx` and `client/src/format.ts` (priority order on the older question view)
 
 ### Demonstration
 
@@ -124,6 +141,8 @@ On `Build a modern website quickly.` the first questions ask for pages, budget, 
 ### Test evidence
 
 - `tests/improvements.test.mjs`: priority order, no repeated question text, and an already-answered question is not asked again.
+- `tests/phase2-gaps.test.mjs`: the generated list is monotonic by priority, length is between 1 and 8, a repeated call with that question id and text does not ask it again, and `POST /api/project/review` returns the ambiguity object and `answered: false`.
+- Browser check on 12 December 2026, mock server at `http://127.0.0.1:3011`: “Build a modern website quickly.” showed the Ambiguous wording section for `modern` and `quickly`, evidence quotes on confirmed and unclear findings, no quotation on missing findings, and Critical questions before Important questions. The offline conflict showed “Definite conflict · high severity · unresolved” with both quotations. The first question on that screen was the Critical behaviour question.
 - Mock evaluation: 152 questions, duplicate rate 0.
 - Live sample: 141 questions on the successful responses, duplicate rate 0.
 - One reviewer’s reading of the actual question texts is in the QA report, separate from the duplicate rate. A generic “which of these limits” question still appears, and an audience question can appear after a person has already been named.

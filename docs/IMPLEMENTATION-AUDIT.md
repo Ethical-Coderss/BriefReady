@@ -1,6 +1,45 @@
 # BriefReady implementation audit
 
-Phase 0 recorded the baseline. Phase 1 changed the backend. Phase 2 added evidence validation, contradiction detection, and priority questions. Phase 3 adds `POST /api/project/review`, which returns a draft brief in one call. The six-screen layout is still the same shell; the first button now opens that draft. Where an older section disagrees with a later phase, the later phase is the current behavior. The API contract is [API.md](API.md). The three Round 1 improvements are explained in [THREE-IMPROVEMENTS.md](THREE-IMPROVEMENTS.md).
+Phase 0 recorded the baseline. Phase 1 changed the backend. Phase 2 added evidence validation, contradiction detection, and priority questions. Phase 3 adds `POST /api/project/review`, which returns a draft brief in one call. Later phases replaced the six-screen shell with the two-panel workspace. Where an older section disagrees with a later phase, the later phase is the current behavior. The API contract is [API.md](API.md). The three Round 1 improvements are explained in [THREE-IMPROVEMENTS.md](THREE-IMPROVEMENTS.md).
+
+## Phase 2 completion pass (12 December 2026)
+
+Starting commit: `0a980364ad63d40a18e931766f5928af0a1d87a6`. This pass did not replace the workspace, the editor, or the Phase 1 extraction rules. It closed the remaining gaps in the three promised improvements.
+
+| Gap | Status |
+|---|---|
+| Ambiguity records were only `{ id, label, quotation, reason }` and were not shown | Completed. Each record now has `category`, `question`, and `evidence`. The workspace has an Ambiguous wording section. |
+| A budget range or an explicit revision became two conflicting amounts | Completed. A range is one confirmed budget. A clear revision confirms the later amount. “A or B” is not confirmed and is not a definite conflict. |
+| Calendar launch dates were not a structured deadline contradiction | Completed. Two launch dates are a definite conflict. A beta, phase, preview, milestone, or soft launch is excluded from that pair. |
+| “Browse offline and sync later” could have been treated like “entirely offline” versus “every action requires a live connection” | Checked. It is not flagged. Covered by `tests/phase2-gaps.test.mjs`. |
+| Any answer whose question text matched marked the contradiction resolved | Completed. A tentative answer (`not sure`, `maybe`, `I don't know`) leaves it unresolved. |
+| The older question view grouped by category and could place Important above Critical | Completed. That view now renders one priority-sorted list. The workspace already sorted globally. |
+| A defined vague word such as “modern, by which we mean…” was still an ambiguity | Completed. A definition in the same sentence is not flagged. |
+
+### This pass, test and live results
+
+`npm test` on 12 December 2026: server `tsc` passed, Vite production build passed, **47 tests passed, 0 failed**. The previous 40 tests still pass. `tests/phase2-gaps.test.mjs` adds 7. `npx tsc -p client/tsconfig.json --noEmit` passed.
+
+Live check, model `gemini-3.5-flash-lite`, four reviews, each `meta.modelCalls` 3 and `meta.source` `model`:
+
+| Case | HTTP | Result |
+|---|---|---|
+| “Build a modern website quickly.” | 200 | Ambiguities for `modern` and `quickly`, offsets match |
+| Budget between ₹20,000 and ₹30,000 | 200 | Confirmed range, no budget contradiction |
+| Entirely offline versus every action requiring a live connection | 200 | Definite contradiction, both quotations |
+| Browse offline and sync when internet returns | 200 | No Constraints contradiction |
+
+The API key was not printed. This is four controlled requests, not a claim of perfect live accuracy. The earlier 19-case sample remains in [QA-REPORT.md](QA-REPORT.md).
+
+### Still open
+
+| Item | Why it remains |
+|---|---|
+| Question list still pads toward 8 from the knowledge library when gaps exist | Existing tests require that length. The live prompt now says at most 8 and not to pad, but the mock path still fills. |
+| “Which of these limits…” and an audience question after a named person | Pattern coverage, recorded in the QA report. |
+| Only the coded contradiction pairs are detected | A new kind of conflict is not inferred. |
+| Docker image and a public URL | Unchanged from Phase 7. Not part of this pass. |
+| Contribution sheet | Still unsigned. |
 
 | | |
 |---|---|
@@ -54,7 +93,7 @@ These remain open. They are frontend or product-surface gaps, not unresolved bac
 |---|---|---|
 | One screen with the original request beside the analysis | P0 | Six hash views are unchanged on purpose. |
 | Editable brief and deliverables checklist | P0 | Brief responses are still read-only in the UI. The API now includes `conflicts` and `vagueWording` for that later screen. |
-| Question list reading order | P1 | The API order is still priority-sorted. `groupQuestions` still renders by category. |
+| Question list reading order | Resolved in the Phase 2 completion pass | The workspace and `QuestionGroups` both render Critical before Important and Optional. |
 | Technology, CMS, and WCAG questions in the website library | P1 | Not part of this phase. `isClientLanguage` was not widened. |
 | Analysis copy dropping evidence quotes | P1 | `requirementText` is unchanged. |
 | In-memory sessions, no authentication, single process | P1 for a shared deploy | Still the store. Acceptable for one local demo. Reset now deletes the current session; a reload still does not restore it. |

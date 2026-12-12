@@ -115,7 +115,8 @@ function reviewPack(session: ProjectSession) {
     confirmed: assembled.confirmed,
     unclear: assembled.unclear,
     missing: assembled.missing,
-    contradictions: assembled.contradictions
+    contradictions: assembled.contradictions,
+    ambiguities: assembled.ambiguities
   };
 }
 

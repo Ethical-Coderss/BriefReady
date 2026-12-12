@@ -17,6 +17,14 @@ import { generateQuestions } from './questionGenerator';
 
 const ACCEPTANCE = /\b(acceptance criteria|definition of done|done when|success means|we will accept|we'll accept|complete when)\b/i;
 
+function ambiguityQuestion(key: string, phrase: string): string {
+  if (key === 'budget') return 'What amount should the first version stay within?';
+  if (key === 'timeline') return 'When does this need to be ready, and is that date fixed?';
+  if (key === 'design_expectations') return 'What should people notice about how it looks, beyond a general word?';
+  if (key === 'technical_preferences') return `What concrete limit does “${phrase}” refer to?`;
+  return `What does “${phrase}” mean for this project?`;
+}
+
 export interface PreparedReview {
   originalRequest: string;
   classification: ProjectClassification;
@@ -143,12 +151,15 @@ export function assembleDraft(
   }
 
   const ambiguities: AmbiguityFinding[] = unclear
-    .filter((item) => evidenceText(item.evidence))
+    .filter((item) => evidenceText(item.evidence) && /\b(modern|simple|professional|user-friendly|user friendly|quickly|asap|as soon as possible|affordable|scalable|high performance|secure|easy to use|clean|minimal)\b/i.test(evidenceText(item.evidence)))
     .map((item) => ({
       id: `ambiguity-${item.key}`,
       label: item.label,
+      category: item.key,
       quotation: evidenceText(item.evidence),
-      reason: item.note || 'This wording does not settle the decision.'
+      reason: item.note || 'This wording does not settle the decision.',
+      question: ambiguityQuestion(item.key, evidenceText(item.evidence)),
+      evidence: item.evidence
     }));
 
   const evidence = [...confirmed, ...unclear]
