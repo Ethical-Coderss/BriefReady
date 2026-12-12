@@ -54,4 +54,4 @@ Manual verification checklist when a trusted browser is available:
 
 ## Regression status
 
-The production build completed successfully during implementation (`npm run build`, TypeScript plus Vite). The full automated test suite is being run after the implementation. Responsive browser results and trusted interaction checks remain blocked by local browser connectivity.
+`npm test` completed after the implementation: **55 passed, 0 failed**. The command also ran server TypeScript compilation and the Vite production build successfully. Responsive browser results and trusted interaction checks remain blocked by local browser connectivity.

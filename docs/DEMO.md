@@ -1,5 +1,7 @@
 # Demonstration
 
+For a complete judge-facing script with three reproducible scenarios, live/mock claims, editing, clipboard, and limitations, use [DEMO-SCRIPT.md](DEMO-SCRIPT.md). The scenarios below are the shorter walkthrough.
+
 Two pastes. Stay in mock mode so the demo does not depend on a Gemini key. Say that mock mode is deterministic and that a live model can disagree. The measured live sample is in [QA-REPORT.md](QA-REPORT.md).
 
 ## 1. Vague request

@@ -28,7 +28,7 @@ It does not replace a contract review, and it does not sign the client up for an
 
 ## Screenshots
 
-Taken from the local mock server on 12 December 2026.
+The images below were captured during earlier workspace phases on the local mock server. They are not screenshots of the latest Phase 6A warm editorial redesign. The current redesign is documented in [docs/DESIGN-IMPLEMENTATION.md](docs/DESIGN-IMPLEMENTATION.md); trusted browser access was unavailable for fresh captures and viewport checks.
 
 ![Empty workspace: request on the left, brief placeholder on the right](docs/screenshots/phase4-after-start.png)
 
@@ -37,6 +37,8 @@ Taken from the local mock server on 12 December 2026.
 ![Offline versus live-internet contradiction, with both quotations and a critical question](docs/screenshots/phase4-after-contradiction.png)
 
 ![Phone width: the request stacks above the findings. Measured scroll width matched 390px](docs/screenshots/phase4-after-mobile.png)
+
+The implementation and verification limitations are recorded in [docs/UX-REVIEW.md](docs/UX-REVIEW.md).
 
 ## Core workflow
 
@@ -176,6 +178,8 @@ Step-by-step checks, and what is still not on a public URL, are in [docs/DEPLOYM
 
 Evidence validation, contradiction detection, and priority-based clarification are documented with examples and test references in [docs/THREE-IMPROVEMENTS.md](docs/THREE-IMPROVEMENTS.md).
 
+The Round 2 judging-criteria evidence map is in [docs/ROUND-2-SUBMISSION.md](docs/ROUND-2-SUBMISSION.md). The reproducible mock-mode judge walkthrough is in [docs/DEMO-SCRIPT.md](docs/DEMO-SCRIPT.md); the shorter product walkthrough remains in [docs/DEMO.md](docs/DEMO.md).
+
 ## Responsible AI and privacy
 
 - A confirmed line needs a quotation that matches the request or the current answer. Missing lines have no quotation.
@@ -185,7 +189,7 @@ Evidence validation, contradiction detection, and priority-based clarification a
 - Live mode sends the request, and later the questions and answers, to Google Gemini. Mock mode does not.
 - The app does not write the project to disk. Memory lasts until reset, the two-hour session TTL, eviction past 200 sessions, or a process restart.
 - The key is server-side. Errors shown to the client are generic. Review and analyse are rate limited.
-- The workspace uses semantic headings, labels, keyboard focus, and status text as well as colour. At 390px width the columns stack and the page does not scroll sideways.
+- The workspace uses semantic headings, labels, focus styles, and status text as well as colour. The 390px no-overflow measurement belongs to an earlier UI version; Phase 6A responsive browser verification is pending, as documented in [docs/DESIGN-IMPLEMENTATION.md](docs/DESIGN-IMPLEMENTATION.md).
 
 More detail is in [docs/DISCLOSURES.md](docs/DISCLOSURES.md) and [docs/QA-REPORT.md](docs/QA-REPORT.md).
 

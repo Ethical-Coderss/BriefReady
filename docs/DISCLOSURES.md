@@ -26,7 +26,7 @@ Direct dependencies and the license field read from the installed `package.json`
 | @vitejs/plugin-react | Vite React plugin (development) | MIT |
 | @types/node, @types/express, @types/react, @types/react-dom | Type packages (development) | See each package |
 
-`npm audit` on 12 December 2026 reported 0 known vulnerabilities for the installed tree (133 dependencies counted by npm). Transitive license texts were not copied into this file.
+An earlier `npm audit` on 12 December 2026 reported 0 known vulnerabilities for the installed tree (133 dependencies counted by npm). The Phase 6B audit later failed to resolve `registry.npmjs.org` (`ENOTFOUND`) before receiving advisory data. Therefore current production and development dependency status is **unknown**, not zero; see [QA-REPORT.md](QA-REPORT.md). Transitive license texts were not copied into this file.
 
 Node’s built-in test runner (`node:test`) is part of Node.js. There is no separate test framework.
 
@@ -40,7 +40,7 @@ This repository does not contain a `LICENSE` attribution, a Next.js starter, or 
 
 ## AI assistance
 
-Substantial edits in the current working tree, including the unified workspace, the review pipeline, evidence and contradiction checks, tests, the QA report, and these submission documents, were produced with AI coding assistance in Cursor (Grok). That assistance is part of the submission and should be disclosed to the judges.
+Substantial edits across the project have used AI coding assistance. Earlier implementation work records Cursor (Grok); Phase 6A dashboard and documentation work used OpenAI Codex. This assistance is part of the submission and should be disclosed to the judges. Team members should add any other tools they used when confirming their own contribution rows.
 
 Git history on `origin/main` was not rewritten. `git log` attributes the existing commits to the author names stored in those commits. Those names are records of the commits, not a completed team-contribution form. Commit dates were not changed.
 
