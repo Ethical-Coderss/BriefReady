@@ -28,6 +28,10 @@ export type BriefDocument = {
   timeline: BriefItem;
   acceptanceCriteria: BriefItem[];
   suggestions: string[];
+  /** List rows the user removed. A later review must not put those rows back. */
+  dismissedBriefKeys: string[];
+  /** Checklist rows the user removed. */
+  dismissedChecklistIds: string[];
 };
 
 export type ChecklistEntry = {
@@ -193,7 +197,9 @@ export function documentFromReview(input: { draft: DraftInput; facts?: Fact[]; s
       provenance: text === TO_BE_CONFIRMED ? 'unresolved' : 'client-request',
       sourceKey: text === TO_BE_CONFIRMED ? null : `acceptance:${text}`
     })),
-    suggestions: [...(input.suggestions || [])]
+    suggestions: [...(input.suggestions || [])],
+    dismissedBriefKeys: [],
+    dismissedChecklistIds: []
   };
 }
 
@@ -260,8 +266,30 @@ export function addListItem(doc: BriefDocument, section: ListSection, text = '')
   return { ...doc, [section]: [...doc[section], item] };
 }
 
+function dismissalKey(section: string, item: { sourceKey: string | null; text: string }): string {
+  return item.sourceKey ? `${section}:key:${item.sourceKey}` : `${section}:text:${item.text}`;
+}
+
+function unique(values: string[]): string[] {
+  return [...new Set(values)];
+}
+
+export function replaceList(doc: BriefDocument, section: ListSection, items: BriefItem[]): BriefDocument {
+  const kept = new Set(items.map((item) => item.id));
+  const removed = doc[section].filter((item) => !kept.has(item.id)).map((item) => dismissalKey(section, item));
+  return {
+    ...doc,
+    [section]: items,
+    dismissedBriefKeys: unique([...(doc.dismissedBriefKeys ?? []), ...removed])
+  };
+}
+
 export function removeListItem(doc: BriefDocument, section: ListSection, id: string): BriefDocument {
-  return { ...doc, [section]: doc[section].filter((item) => item.id !== id) };
+  return replaceList(doc, section, doc[section].filter((item) => item.id !== id));
+}
+
+export function dismissChecklist(doc: BriefDocument, id: string): BriefDocument {
+  return { ...doc, dismissedChecklistIds: unique([...(doc.dismissedChecklistIds ?? []), id]) };
 }
 
 export function addChecklistItem(items: ChecklistEntry[], description = ''): ChecklistEntry[] {
@@ -336,7 +364,7 @@ export function copySection(doc: BriefDocument, section: ScalarSection | ListSec
 
 export function copyBrief(doc: BriefDocument): string {
   const parts = [
-    `# ${shown(doc.title.text) === TO_BE_CONFIRMED ? TO_BE_CONFIRMED : doc.title.text}`,
+    `# ${line(doc.title)}`,
     '',
     ...SCALAR_KEYS.filter((key) => key !== 'title').map((key) => copySection(doc, key)),
     ...LIST_KEYS.map((key) => copySection(doc, key))
@@ -365,9 +393,13 @@ export function copyChecklist(items: ChecklistEntry[]): string {
   ].join('\n');
 }
 
-export function copyQuestionList(questions: Array<{ text: string; priority?: string }>): string {
-  if (questions.length === 0) return 'No open questions.';
-  return questions.map((question, index) => `${index + 1}. [${question.priority || 'Optional'}] ${question.text}`).join('\n');
+export function copyQuestionList(questions: Array<{ text: string; priority?: string; answered?: boolean }>): string {
+  const rank: Record<string, number> = { Critical: 0, Important: 1, Optional: 2 };
+  const open = questions
+    .filter((question) => !question.answered)
+    .sort((a, b) => (rank[a.priority || 'Optional'] ?? 3) - (rank[b.priority || 'Optional'] ?? 3));
+  if (open.length === 0) return 'No open questions.';
+  return open.map((question, index) => `${index + 1}. [${question.priority || 'Optional'}] ${question.text}`).join('\n');
 }
 
 function allItems(doc: BriefDocument): BriefItem[] {
@@ -407,7 +439,7 @@ function takeIncoming(current: BriefItem, incoming: BriefItem, section: string, 
   return current;
 }
 
-function mergeList(section: ListSection, current: BriefItem[], incoming: BriefItem[], conflicts: MergeConflict[]): BriefItem[] {
+function mergeList(section: ListSection, current: BriefItem[], incoming: BriefItem[], conflicts: MergeConflict[], dismissed: Set<string>): BriefItem[] {
   const incomingByKey = new Map(incoming.filter((item) => item.sourceKey).map((item) => [item.sourceKey as string, item]));
   const used = new Set<string>();
   const next: BriefItem[] = [];
@@ -435,6 +467,7 @@ function mergeList(section: ListSection, current: BriefItem[], incoming: BriefIt
     next.push(takeIncoming(item, match, section, SECTION_LABEL[section], conflicts));
   }
   for (const item of incoming) {
+    if (dismissed.has(dismissalKey(section, item))) continue;
     if (item.sourceKey && used.has(item.sourceKey)) continue;
     if (item.text === TO_BE_CONFIRMED && next.some((row) => row.text !== TO_BE_CONFIRMED || row.edited)) continue;
     if (item.sourceKey && current.some((row) => row.sourceKey === item.sourceKey)) continue;
@@ -445,19 +478,27 @@ function mergeList(section: ListSection, current: BriefItem[], incoming: BriefIt
 
 export function mergeDocument(current: BriefDocument, incoming: BriefDocument): { document: BriefDocument; conflicts: MergeConflict[] } {
   const conflicts: MergeConflict[] = [];
-  const document: BriefDocument = { ...current, suggestions: [...incoming.suggestions], title: current.title };
+  const dismissed = new Set(current.dismissedBriefKeys ?? []);
+  const document: BriefDocument = {
+    ...current,
+    suggestions: [...incoming.suggestions],
+    title: current.title,
+    dismissedBriefKeys: [...dismissed],
+    dismissedChecklistIds: [...(current.dismissedChecklistIds ?? [])]
+  };
   for (const section of SCALAR_KEYS) {
     if (section === 'title') continue;
     document[section] = takeIncoming(current[section], incoming[section], section, SECTION_LABEL[section], conflicts);
   }
   for (const section of LIST_KEYS) {
-    document[section] = mergeList(section, current[section], incoming[section], conflicts);
+    document[section] = mergeList(section, current[section], incoming[section], conflicts, dismissed);
   }
   return { document, conflicts };
 }
 
-export function mergeChecklist(current: ChecklistEntry[], incoming: ChecklistEntry[]): { items: ChecklistEntry[]; conflicts: MergeConflict[] } {
+export function mergeChecklist(current: ChecklistEntry[], incoming: ChecklistEntry[], dismissedIds: string[] = []): { items: ChecklistEntry[]; conflicts: MergeConflict[] } {
   const conflicts: MergeConflict[] = [];
+  const dismissed = new Set(dismissedIds);
   const incomingById = new Map(incoming.map((item) => [item.id, item]));
   const next: ChecklistEntry[] = [];
   for (const item of current) {
@@ -502,6 +543,7 @@ export function mergeChecklist(current: ChecklistEntry[], incoming: ChecklistEnt
     });
   }
   for (const item of incoming) {
+    if (dismissed.has(item.id)) continue;
     if (current.some((row) => row.id === item.id)) continue;
     next.push({ ...item, reviewed: false });
   }

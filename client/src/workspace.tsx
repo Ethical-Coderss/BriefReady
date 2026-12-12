@@ -60,17 +60,19 @@ export function Workspace() {
   useEffect(() => {
     if (!project.document || !project.sessionId || focusedSession.current === project.sessionId) return;
     focusedSession.current = project.sessionId;
-    briefHeading.current?.focus();
+    window.document.getElementById('finding-summary')?.focus();
   }, [project.document, project.sessionId]);
 
   useEffect(() => {
-    markRef.current?.scrollIntoView({ block: 'nearest' });
     const box = requestRef.current;
     if (!box || !selected) return;
     const located = highlightSource(box.value, selected.evidence);
-    if (!located || located.kind !== 'request') return;
-    box.setSelectionRange(located.start, located.end);
-    box.focus();
+    if (located?.kind === 'request') box.setSelectionRange(located.start, located.end);
+    const read = window.document.getElementById('evidence-read');
+    if (read instanceof HTMLElement) {
+      read.focus();
+      read.scrollIntoView({ block: 'nearest' });
+    }
   }, [selected]);
 
   useEffect(() => {
@@ -135,7 +137,7 @@ export function Workspace() {
           </div>
           <p className="privacy">{privacyNote(project.engineStatus)}</p>
           {span?.kind === 'request' ? (
-            <div className="phrase-read" tabIndex={-1}>
+            <div id="evidence-read" className="phrase-read" tabIndex={-1}>
               <p className="phrase-why">
                 <StatusIcon kind={selected?.status === 'confirmed' ? 'confirmed' : 'unclear'} />
                 <span>
@@ -155,12 +157,12 @@ export function Workspace() {
               </p>
             </div>
           ) : span?.kind === 'answer' ? (
-            <div className="phrase-read">
+            <div id="evidence-read" className="phrase-read" tabIndex={-1}>
               <p className="source-note">Client answer. This quotation is not in the original request, so the request is not highlighted.</p>
               <p className="phrase-text"><mark>{span.match}</mark></p>
             </div>
           ) : selected ? (
-            <p className="phrase-why">This finding has no verified phrase in the current request, so nothing is highlighted.</p>
+            <p id="evidence-read" className="phrase-why" tabIndex={-1}>This finding has no verified phrase in the current request, so nothing is highlighted.</p>
           ) : null}
           {project.document ? (
             <SourceColumn project={project} questions={questions} selected={selected} choose={choose} copyText={copyText} />
@@ -227,7 +229,7 @@ function SourceColumn({
 
   return (
     <div className="review">
-      <div className="status-row" aria-label="Finding summary">
+      <div id="finding-summary" className="status-row" tabIndex={-1} aria-label="Finding summary">
         {counts.map(([kind, label, count]) => (
           <a key={kind} className="status-link" href={`#findings-${kind}`}>
             <StatusIcon kind={kind} />
@@ -257,6 +259,7 @@ function SourceColumn({
                 <button
                   type="button"
                   className="quote-btn"
+                  aria-label={`Show this phrase in the request: ${item.quotation}`}
                   onClick={() => choose({
                     key: item.category || item.id,
                     label: item.label,
@@ -285,6 +288,7 @@ function SourceColumn({
                 <button
                   type="button"
                   className="quote-btn"
+                  aria-label={`Show this phrase in the request: ${item.firstQuotation}`}
                   onClick={() => choose({
                     key: `conflict-${item.id}-1`,
                     label: 'Contradiction',
@@ -300,6 +304,7 @@ function SourceColumn({
                 <button
                   type="button"
                   className="quote-btn"
+                  aria-label={`Show this phrase in the request: ${item.secondQuotation}`}
                   onClick={() => choose({
                     key: `conflict-${item.id}-2`,
                     label: 'Contradiction',
@@ -337,7 +342,7 @@ function SourceColumn({
                 <div className="question-top">
                   <span className={`priority priority-${(question.priority || 'optional').toLowerCase()}`}>{question.priority || 'Optional'}</span>
                   <span className="muted">{question.answered ? 'Answered' : 'Not answered yet'}</span>
-                  <button className="btn btn-ghost btn-xs" type="button" onClick={() => void copyText(question.text, 'question')}>Copy</button>
+                  <button className="btn btn-ghost btn-xs" type="button" aria-label={`Copy question: ${question.text}`} onClick={() => void copyText(question.text, 'question')}>Copy</button>
                 </div>
                 <p>{question.text}</p>
                 {question.reason ? <p className="question-reason">{question.reason}</p> : null}
@@ -351,6 +356,7 @@ function SourceColumn({
                 <button
                   className="btn btn-secondary btn-sm"
                   type="button"
+                  aria-label={`Save answer: ${question.text}`}
                   disabled={project.savingId !== null}
                   onClick={() => void project.saveAnswer(question)}
                 >
@@ -372,7 +378,7 @@ function SourceColumn({
                 <li key={item.id}>
                   <span className={`priority priority-${(item.priority || 'optional').toLowerCase()}`}>{item.priority}</span>
                   <p>{item.text}</p>
-                  <button className="btn btn-ghost btn-xs" type="button" onClick={() => void copyText(item.text, 'follow-up')}>Copy</button>
+                  <button className="btn btn-ghost btn-xs" type="button" aria-label={`Copy follow-up: ${item.text}`} onClick={() => void copyText(item.text, 'follow-up')}>Copy</button>
                 </li>
               ))}
             </ul>

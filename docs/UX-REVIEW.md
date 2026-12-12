@@ -86,3 +86,18 @@ Edits are plain textareas. There is no rich text. The title field keeps the unre
 ## Usability feedback
 
 None. No participants were asked to use the page.
+
+## Phase 5 editor checks (12 December 2026)
+
+The layout from Phase 4 was kept. Details and the scenario table are in [EDITOR-RELIABILITY.md](EDITOR-RELIABILITY.md).
+
+What was exercised in the mock page:
+
+- An edited overview survived a budget answer. A typed `₹20,000` stayed on screen when the client answer said `₹30,000`, with both values shown.
+- A custom deliverable and a checked row survived an unrelated timeline answer. The check stayed “Scope reviewed” and “Not confirmed by the client”.
+- Copy brief, Copy checklist, and Copy all questions handed the current edited text to `clipboard.writeText`, including `₹` and a line break, and labelled user text as “Your edit”. The browser refused `readText`, and a copy without a user gesture showed “Clipboard blocked. Select the text and copy it manually.”
+- “Maybe next Friday” did not close a two-deadline contradiction.
+- A failed answer showed the expired-session alert and left the request and the overview edit in place.
+- New review asked before clearing an edited brief.
+
+Keyboard: the control order was read from the page after a vague review. Trusted keys did not move focus in the embedded browser, so this was not a hands-on keyboard-only completion. Repeated “Copy”, “Remove”, and “Save answer” names were given the section or question in the accessible name. Focus after Generate is moved to the finding summary, which has a visible outline. No screen reader and no axe scan were run. No participants were asked.

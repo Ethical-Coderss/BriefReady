@@ -6,10 +6,12 @@ import {
   copyChecklist,
   copyQuestionList,
   copySection,
+  dismissChecklist,
   editChecklistItem,
   editScalar,
   provenanceLabel,
   removeChecklistItem,
+  replaceList,
   setChecklistReviewed,
   type BriefDocument,
   type ChecklistEntry,
@@ -56,7 +58,7 @@ function ScalarField({
       <div className="editor-head">
         <label htmlFor={id}>{label}</label>
         <Provenance item={item} />
-        <button className="btn btn-ghost btn-xs" type="button" onClick={() => onCopy(section)}>Copy</button>
+        <button className="btn btn-ghost btn-xs" type="button" aria-label={`Copy ${label}`} onClick={() => onCopy(section)}>Copy</button>
       </div>
       {rows ? (
         <textarea id={id} rows={rows} value={item.text} onChange={(event) => onChange(section, event.target.value)} />
@@ -84,7 +86,7 @@ function ItemList({
     <fieldset className="item-editor">
       <div className="editor-head">
         <legend>{legend}</legend>
-        <button className="btn btn-ghost btn-xs" type="button" onClick={onCopy}>Copy</button>
+        <button className="btn btn-ghost btn-xs" type="button" aria-label={`Copy ${legend}`} onClick={onCopy}>Copy</button>
       </div>
       {items.length === 0 ? <p className="hint">To be confirmed</p> : (
         <ul className="item-rows">
@@ -93,12 +95,12 @@ function ItemList({
               <label className="visually-hidden" htmlFor={`${item.id}-text`}>{legend} {index + 1}</label>
               <textarea id={`${item.id}-text`} rows={2} value={item.text} onChange={(event) => onChange(items.map((row) => row.id === item.id ? { ...row, text: event.target.value, provenance: event.target.value === row.baselineText ? row.baselineProvenance : 'user', edited: event.target.value !== row.baselineText } : row))} />
               <Provenance item={item} />
-              <button className="btn btn-ghost btn-xs" type="button" onClick={() => onChange(items.filter((row) => row.id !== item.id))}>Remove</button>
+              <button className="btn btn-ghost btn-xs" type="button" aria-label={`Remove ${legend} ${index + 1}`} onClick={() => onChange(items.filter((row) => row.id !== item.id))}>Remove</button>
             </li>
           ))}
         </ul>
       )}
-      <button className="btn btn-secondary btn-sm" type="button" onClick={() => onChange([...items, blankItem(section, items)])}>Add item</button>
+      <button className="btn btn-secondary btn-sm" type="button" aria-label={`Add ${legend} item`} onClick={() => onChange([...items, blankItem(section, items)])}>Add item</button>
     </fieldset>
   );
 }
@@ -139,7 +141,12 @@ export function BriefEditor({
   }
 
   function changeList(section: ListSection, items: BriefDocument['features']) {
-    onDocument({ ...document, [section]: items });
+    onDocument(replaceList(document, section, items));
+  }
+
+  function removeDeliverable(id: string) {
+    onChecklist(removeChecklistItem(checklist, id));
+    onDocument(dismissChecklist(document, id));
   }
 
   return (
@@ -155,7 +162,7 @@ export function BriefEditor({
       </p>
       <p className="hint">Each label says where the line came from. Editing a line marks it as your change, not as something the client wrote. Unresolved lines stay “To be confirmed”.</p>
       {conflicts.length > 0 ? (
-        <div className="banner" role="region" aria-label="Edits that differ from the latest answer">
+        <div id="merge-note" className="banner" role="region" tabIndex={-1} aria-label="Edits that differ from the latest answer">
           <p>An answer updated fields you had edited. Your text was kept.</p>
           <ul className="conflict-choices">
             {conflicts.map((conflict) => (
@@ -195,7 +202,7 @@ export function BriefEditor({
               <li key={suggestion} className="suggestion-row">
                 <span className="provenance provenance-suggestion">Suggestion</span>
                 <span>{suggestion}</span>
-                <button className="btn btn-secondary btn-xs" type="button" onClick={() => onDocument(addListItem(document, 'features', suggestion.replace(/^AI suggestion —\s*/i, '')))}>Add to features</button>
+                <button className="btn btn-secondary btn-xs" type="button" aria-label={`Add to features: ${suggestion}`} onClick={() => onDocument(addListItem(document, 'features', suggestion.replace(/^AI suggestion —\s*/i, '')))}>Add to features</button>
               </li>
             ))}
           </ul>
@@ -232,7 +239,7 @@ export function BriefEditor({
                 </span>
                 <span className="status-chip status-missing">Work not marked complete</span>
                 <Provenance item={item} />
-                <button className="btn btn-ghost btn-xs" type="button" onClick={() => onChecklist(removeChecklistItem(checklist, item.id))}>Remove</button>
+                <button className="btn btn-ghost btn-xs" type="button" aria-label={`Remove ${item.description || 'this deliverable'} from the checklist`} onClick={() => removeDeliverable(item.id)}>Remove</button>
               </li>
             ))}
           </ul>

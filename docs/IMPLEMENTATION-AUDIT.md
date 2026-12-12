@@ -1,6 +1,18 @@
 # BriefReady implementation audit
 
-Phase 0 recorded the baseline. Phase 1 changed the backend. Phase 2 added evidence validation, contradiction detection, and priority questions. Phase 3 adds `POST /api/project/review`, which returns a draft brief in one call. Later phases replaced the six-screen shell with the two-panel workspace. Where an older section disagrees with a later phase, the later phase is the current behavior. The API contract is [API.md](API.md). The three Round 1 improvements are explained in [THREE-IMPROVEMENTS.md](THREE-IMPROVEMENTS.md).
+Phase 0 recorded the baseline. Phase 1 changed the backend. Phase 2 added evidence validation, contradiction detection, and priority questions. Phase 3 adds `POST /api/project/review`, which returns a draft brief in one call. Later phases replaced the six-screen shell with the two-panel workspace. Where an older section disagrees with a later phase, the later phase is the current behavior. The API contract is [API.md](API.md). The three Round 1 improvements are explained in [THREE-IMPROVEMENTS.md](THREE-IMPROVEMENTS.md). Editor merge, provenance, clipboard, and keyboard notes are in [EDITOR-RELIABILITY.md](EDITOR-RELIABILITY.md).
+
+## Phase 5 (12 December 2026)
+
+Starting commit: `9c6d2ec36cc1b927c848fe5a10e39ff52037d781`, already on `origin/main`. The requested Phase 4 checkpoint subject was not used, because that work was already committed and pushed as `feat: keep the request and evidence beside the editable brief`. This pass did not add a rich-text editor, storage, or a new review endpoint.
+
+The defect that was fixed: a later answer put removed feature, scope, and checklist rows back. Removals are now stored on the document and skipped by the merge. An edited field that disagrees with the new client value stays, with an inline choice to keep it or take the latest review. Copy text labels user text as “Your edit” and leaves `To be confirmed` unmarked as a client fact. Open-question copy drops answered questions and keeps priority order.
+
+`npm test` on 12 December 2026: server TypeScript passed, Vite production build passed, **54 tests passed, 0 failed**. The previous 49 still pass. `npx tsc -p client/tsconfig.json --noEmit` passed.
+
+Browser checks are in [EDITOR-RELIABILITY.md](EDITOR-RELIABILITY.md). They were run in mock mode. The clipboard API received the edited brief, the checklist, and the open questions. `readText` was denied in that browser, and a non-gesture copy showed the blocked-clipboard toast. A tentative “Maybe next Friday” left the two-deadline contradiction unresolved. A forced expired answer left the request and the overview edit on screen.
+
+Keyboard order was enumerated from the live page. Trusted Tab and typing could not be injected (`isTrusted: false`). Copy, Remove, Save answer, and suggestion buttons now include their target in the accessible name. After Generate, focus moves to the finding summary.
 
 ## Phase 4 (12 December 2026)
 

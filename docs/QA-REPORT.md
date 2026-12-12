@@ -2,6 +2,8 @@
 
 Date: 12 December 2026. This report records measurements from this workspace. It does not claim that the model is perfectly accurate.
 
+The counts in the sections below are the counts from the pass that wrote them. Phase 4 recorded 49 passing tests. Phase 5 adds `tests/editor-reliability.test.mjs` and is recorded at the end of this file. Use that later section for the current editor checks.
+
 ## How the checks were run
 
 - `npm test` builds the server and the production client, then runs `tests/*.test.mjs`. Result: 40 passed, 0 failed.
@@ -208,3 +210,20 @@ The contradiction-answer bug in the next section was the only broken step in tha
 - Sessions are memory-only and disappear on restart.
 - Upstream Gemini error strings are still logged after key redaction.
 - No participant study was run.
+
+## Phase 5 editor reliability (12 December 2026)
+
+`npm test` on 12 December 2026: server TypeScript passed, Vite production build passed, **54 tests passed, 0 failed**. The previous 49 still pass. `tests/editor-reliability.test.mjs` adds the five editor cases: a removed row stays removed, a manual budget stays a user edit until accepted, checklist marks and user deliverables survive, copied text uses the current edit, and an expired answer is rejected. `npx tsc -p client/tsconfig.json --noEmit` passed. The intentional log line `secret GEMINI_API_KEY leaked in stack` is the existing redaction test, not a printed key.
+
+Browser, mock mode, one reviewer:
+
+| Case | Result |
+| --- | --- |
+| Manual overview plus a budget answer | Overview unchanged. Budget updated. Difference shown, not overwritten. |
+| Manual `₹20,000` plus a client answer of `₹30,000` | Field stayed the manual amount, labelled “Your edit”. Banner showed both. |
+| Custom deliverable and a reviewed row, then another question | Both checklist changes remained. The custom row had no client confirmation. |
+| Copy after edits and a removal | `writeText` received the edited brief. `readText` was denied. Failure toast appeared when the write was not a user gesture. |
+| “Maybe next Friday” on two deadlines | Contradiction stayed unresolved. Timeline stayed “To be confirmed”. |
+| Answer route forced to the expired-session error | Alert shown. Request and overview edit remained. |
+
+Trusted keyboard input was not available in the embedded browser. Tab order and accessible names were inspected on the generated page. That is not a claim that a keyboard-only user completed the workflow in this pass.

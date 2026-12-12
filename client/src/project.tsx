@@ -315,7 +315,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       return [];
     }
     const briefMerge = mergeDocument(documentRef.current, incomingDoc);
-    const checkMerge = mergeChecklist(checklistRef.current, incomingList);
+    const checkMerge = mergeChecklist(checklistRef.current, incomingList, documentRef.current.dismissedChecklistIds ?? []);
     updateDocument(briefMerge.document);
     updateChecklist(checkMerge.items);
     const nextConflicts = [...briefMerge.conflicts, ...checkMerge.conflicts];
@@ -413,6 +413,12 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       }
       const nextConflicts = absorb(result, 'merge');
       setBriefStale(false);
+      queueMicrotask(() => {
+        const page = window.document;
+        if (page.activeElement && page.activeElement !== page.body) return;
+        const node = page.getElementById(nextConflicts.length > 0 ? 'merge-note' : 'brief-heading');
+        if (node instanceof HTMLElement) node.focus();
+      });
       let followCount = 0;
       try {
         const follow = await callApi<QuestionsResponse>('follow-up', { sessionId: sessionAtStart });
@@ -524,14 +530,17 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
 
   function acceptConflict(id: string) {
     applyChoice([id]);
+    toast('That field now uses the latest review. Your other edits were kept.', 'info');
   }
 
   function acceptAllConflicts() {
     applyChoice(conflicts.map((conflict) => conflict.id));
+    toast('Those fields now use the latest review.', 'info');
   }
 
   function keepConflicts() {
     setConflicts([]);
+    toast('Your edits were kept.', 'info');
   }
 
   async function resetProject() {
