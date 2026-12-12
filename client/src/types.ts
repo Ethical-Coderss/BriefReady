@@ -81,6 +81,7 @@ export type ChecklistItem = {
 };
 
 export type DraftBrief = {
+  title?: string;
   overview?: string;
   objective?: string;
   confirmedScope?: string[];

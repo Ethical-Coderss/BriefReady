@@ -54,6 +54,7 @@ export type Fact = {
 };
 
 export type DraftInput = {
+  title?: string;
   overview?: string;
   objective?: string;
   confirmedScope?: string[];
@@ -166,7 +167,7 @@ export function documentFromReview(input: { draft: DraftInput; facts?: Fact[]; s
   const deliverableFact = byKey(facts, 'deliverables');
 
   return {
-    title: makeItem('title', TO_BE_CONFIRMED, 'unresolved', 'title'),
+    title: makeItem('title', draft.title || TO_BE_CONFIRMED, 'unresolved', 'title'),
     overview: makeItem('overview', draft.overview || TO_BE_CONFIRMED, 'suggestion', 'overview'),
     objective: makeItem('objective', draft.objective || TO_BE_CONFIRMED, factProvenance(objectiveFact), 'objective'),
     constraints: makeItem('constraints', draft.constraints || TO_BE_CONFIRMED, factProvenance(constraintFact), 'constraints'),

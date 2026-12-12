@@ -4,6 +4,7 @@ import { knowledgeForCategory } from '../knowledge';
 import { analysisForPrompt, conversationForPrompt, systemPrompt } from '../prompts/systemPrompt';
 import type { QATurn, ProjectClassification, Requirement, RequirementExtraction } from '../schemas/project.schema';
 import { aiQuestionListSchema, type Priority, type Question } from '../schemas/question.schema';
+import { evidenceText } from './evidence';
 import { allRequirements } from './requirementExtractor';
 import { alreadyProvided, knownCorpus, tooSimilar } from '../utils/coverage';
 import { isClientLanguage } from '../utils/clientLanguage';
@@ -24,7 +25,7 @@ const PRIORITY_ORDER: Record<Priority, number> = { Critical: 0, Important: 1, Op
 export const INITIAL_QUESTION_LIMIT = 8;
 
 function boundedLimit(limit?: number): number {
-  return Math.max(1, Math.min(limit ?? INITIAL_QUESTION_LIMIT, INITIAL_QUESTION_LIMIT));
+  return Math.max(0, Math.min(limit ?? INITIAL_QUESTION_LIMIT, INITIAL_QUESTION_LIMIT));
 }
 
 function relatedFor(text: string): string {
@@ -56,7 +57,11 @@ function questionFor(item: Requirement): string | null {
   if (item.key === 'deliverables') return 'What do you need handed over when the work is finished?';
   if (item.key === 'target_audience') return 'Who is this for, and what should they be able to do?';
   if (item.key === 'objective') return 'What should this project achieve?';
-  if (item.key === 'constraints') return 'Which of these limits should the first version follow?';
+  if (item.key === 'constraints') {
+    const quote = evidenceText(item.evidence);
+    if (item.status === 'unclear' && quote) return `The request says “${quote}”. What limit should the first version follow?`;
+    return 'What limit must the first version follow?';
+  }
   if (item.status === 'unclear') return `Can you confirm the detail behind “${item.label}”?`;
   return null;
 }
@@ -75,7 +80,11 @@ function findingQuestions(requirements: RequirementExtraction): Question[] {
       answered: false
     });
   }
+  const constraintConflict = (requirements.contradictions ?? []).some(
+    (conflict) => conflict.resolution !== 'resolved' && conflict.category === 'Constraints'
+  );
   for (const item of allRequirements(requirements)) {
+    if (item.key === 'constraints' && constraintConflict) continue;
     const text = questionFor(item);
     if (!text) continue;
     questions.push({
@@ -96,7 +105,8 @@ function selectQuestions(
   limit: number,
   askedIds: Set<string>,
   corpus: string,
-  askedTexts: string[]
+  askedTexts: string[],
+  answeredTexts: string[] = []
 ): Question[] {
   const seen = new Set(askedIds);
   const texts = [...askedTexts];
@@ -105,7 +115,9 @@ function selectQuestions(
   for (const question of sorted) {
     if (!question.text.trim() || seen.has(question.id)) continue;
     if (!isClientLanguage(question.text)) continue;
-    if (alreadyProvided(question.text, corpus)) continue;
+    const unresolvedConflict = (question.relatedId || '').startsWith('conflict-');
+    if (!unresolvedConflict && alreadyProvided(question.text, corpus)) continue;
+    if (!unresolvedConflict && answeredTexts.some((text) => tooSimilar(text, question.text))) continue;
     if (texts.some((text) => tooSimilar(text, question.text))) continue;
     const slot = question.relatedId ?? '';
     if (slot && slot !== 'scope' && result.some((item) => item.relatedId === slot)) continue;
@@ -117,50 +129,41 @@ function selectQuestions(
   return result;
 }
 
-function libraryQuestions(category: ProjectClassification['category']): Question[] {
-  const knowledge = knowledgeForCategory(category);
-  return knowledge.questionCategories.flatMap((group) =>
-    group.questions.map((question) => ({
-      id: makeQuestionId(group.name, question.text),
-      category: group.name,
-      text: question.text,
-      priority: question.priority,
-      reason: question.reason,
-      relatedId: relatedFor(question.text),
-      answered: false
-    }))
-  );
+function confirmedKeys(requirements: RequirementExtraction): Set<string> {
+  return new Set(allRequirements(requirements).filter((item) => item.status === 'confirmed').map((item) => item.key));
 }
 
 export async function generateQuestions(input: QuestionInput): Promise<Question[]> {
   const asked = new Set(input.askedIds);
-  const askedTexts = [...(input.askedTexts ?? []), ...input.answers.map((turn) => turn.question)];
+  const askedTexts = [...(input.askedTexts ?? [])];
+  const answeredTexts = input.answers.map((turn) => turn.question);
   const limit = boundedLimit(input.limit);
   const corpus = knownCorpus(input.request, input.answers);
-  const ranked = [...findingQuestions(input.requirements), ...libraryQuestions(input.classification.category)];
-  const fallback = () => selectQuestions(ranked, limit, asked, corpus, askedTexts);
+  const settled = confirmedKeys(input.requirements);
+  const ranked = findingQuestions(input.requirements);
+  const fallback = () => selectQuestions(ranked, limit, asked, corpus, askedTexts, answeredTexts);
 
   if (!env.mockMode) {
     try {
       const knowledge = knowledgeForCategory(input.classification.category);
       const raw = await generateJSON<unknown>(
         systemPrompt('questions', knowledge),
-        `Client request:\n"""${input.request}"""\n\nAnalysis:\n${analysisForPrompt(input.classification, input.requirements)}\n\nAlready answered:\n${conversationForPrompt([], input.answers)}\n\nAsk up to ${limit} questions about information that is still missing. Do not ask for facts already present in the request or answers. Include how the main activity should work for the person using it. Do not ask about technology or how the app will be built.`
+        `Client request:\n"""${input.request}"""\n\nAnalysis:\n${analysisForPrompt(input.classification, input.requirements)}\n\nAlready answered:\n${conversationForPrompt([], input.answers)}\n\nAsk up to ${limit} questions about information that is still missing. Return fewer, or none, when few decisions remain. Do not ask for facts already present in the request or answers. Do not ask who the audience is when the request already names them. Include how the main activity should work for the person using it. Do not ask about technology or how the app will be built.`
       );
       const parsed = aiQuestionListSchema.parse(raw);
-      const questions = parsed.questions.map((question) => ({
-        ...question,
-        id: makeQuestionId(question.category, question.text),
-        relatedId: question.relatedId ?? relatedFor(question.text),
-        answered: question.answered ?? false
-      }));
-      const selected = selectQuestions([...findingQuestions(input.requirements), ...questions], limit, asked, corpus, askedTexts);
-      if (selected.length > 0) return selected;
+      const questions = parsed.questions
+        .map((question) => ({
+          ...question,
+          id: makeQuestionId(question.category, question.text),
+          relatedId: question.relatedId ?? relatedFor(question.text),
+          answered: question.answered ?? false
+        }))
+        .filter((question) => !question.relatedId || !settled.has(question.relatedId));
+      return selectQuestions([...ranked, ...questions], limit, asked, corpus, askedTexts, answeredTexts);
     } catch (error) {
-      console.error('[briefready] question generation failed, using knowledge fallback:', error instanceof Error ? error.message : error);
+      console.error('[briefready] question generation failed, using open findings:', error instanceof Error ? error.message : error);
       return withProcessingNotice(fallback(), KNOWLEDGE_FALLBACK_NOTICE);
     }
-    return withProcessingNotice(fallback(), KNOWLEDGE_FALLBACK_NOTICE);
   }
 
   return fallback();

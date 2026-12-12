@@ -63,11 +63,11 @@ Response fields:
 | `contradictions` | The contradiction records from extraction |
 | `draft` | The brief below |
 | `checklist` | Deliverables checklist |
-| `questions` | At most 8 priority questions |
+| `questions` | At most 8 questions about unresolved decisions. The list is not padded. It can be empty |
 | `suggestions` | Library gaps, each prefixed `AI suggestion —`. They are not part of `draft.confirmedScope` or `draft.confirmedFeatures` |
 | `meta` | Mode, source, optional notice, `modelCalls`, `steps`, and `parallel` |
 
-`draft` fields are `overview`, `objective`, `confirmedScope`, `confirmedFeatures`, `deliverables`, `constraints`, `responsibilities`, `timeline`, `budget`, and `acceptanceCriteria`. An unresolved field is the string `To be confirmed`, or an array containing only that string. Acceptance criteria are copied only from sentences that state when the work is complete. Otherwise the field is `To be confirmed`.
+`draft` fields are `title`, `overview`, `objective`, `confirmedScope`, `confirmedFeatures`, `deliverables`, `constraints`, `responsibilities`, `timeline`, `budget`, and `acceptanceCriteria`. `title` is `To be confirmed`. The app does not invent a project name. An unresolved field is the string `To be confirmed`, or an array containing only that string. Acceptance criteria are copied only from sentences that state when the work is complete. Otherwise the field is `To be confirmed`. The brief is built from the validated findings. Suggestions stay in `suggestions` and are not copied into confirmed features.
 
 Each checklist item is `{ id, description, evidence, state }`. `state` is `confirmed` or `needs-confirmation`. A confirmed item has a validated quotation. A deliverable the client named only vaguely, or did not name, is `needs-confirmation`.
 
@@ -88,11 +88,13 @@ Processing, measured from the code path:
 
 ### `POST /api/project/questions`
 
-Body: `sessionId`, optional integer `limit` from 1 to 30 (default 12).
+Body: `sessionId`, optional integer `limit` from 1 to 30. Generation still returns at most 8 questions, and fewer when fewer decisions are open.
 
 Response: `sessionId`, `questions`, `meta`.
 
 Each question has `id`, `category`, `text`, `priority` (`Critical`, `Important`, or `Optional`), `reason`, `relatedId`, and `answered`. `answered` is `false` on a newly generated question. The array is ordered Critical, then Important, then Optional. Ids are stable for the same category and text. The workspace and the older question view both render that same order.
+
+The generator asks only about open findings and unresolved contradictions. It does not fill the list from the knowledge-library question bank. A named audience such as “engineering students” suppresses “Who is this for?”. A missing constraint is asked as “What limit must the first version follow?”. An unclear constraint quotes the client’s words. A question is omitted when the request or a current answer already settles it.
 
 ### `POST /api/project/answer`
 
@@ -109,6 +111,7 @@ Response:
 | `removedQuestionIds` | Unanswered follow-ups dropped because a previous answer changed |
 | `requirements` | Requirements extracted again from the request and the latest answers |
 | `answeredQuestionIds` | One id per stored answer |
+| `questions` | The open question list after the answer. A tentative answer does not remove its contradiction question. A question whose finding is now confirmed is left out |
 
 A second save of the same text still replaces in place. It does not create a second row.
 
@@ -169,7 +172,7 @@ Each requirement is:
 
 A budget range (`between ₹20,000 and ₹30,000`) and a clear revision (`initially … but our revised budget is …`) are one budget statement, not two conflicting figures. An “or” between two amounts is not a definite contradiction and is not confirmed. Two different calendar launch dates are a definite deadline conflict unless one sentence is a separate milestone (`beta`, `phase`, `soft launch`, `preview`, `milestone`). Browsing offline and syncing later is not an offline-versus-online contradiction. `resolution` becomes `resolved` only when the saved answer matches that contradiction’s question and is not tentative (`maybe`, `not sure`, `I don't know`, and similar wording). The original quotations stay on the record. `POST /api/project/answer` returns `ambiguities` with the rest of the review pack.
 
-Questions include `relatedId`, the requirement key or contradiction id they address. The initial list is at most 8 questions.
+Questions include `relatedId`, the requirement key or contradiction id they address. The list has no minimum and never more than 8. It is not padded with generic library questions.
 
 Extraction rules that the API enforces in mock mode, and again as a check on model output:
 

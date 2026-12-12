@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { generateBrief } from '../services/briefGenerator';
 import { assembleDraft, reviewProject } from '../services/reviewOrchestrator';
 import { reviewResponseSchema } from '../schemas/review.schema';
-import { extractRequirements } from '../services/requirementExtractor';
+import { allRequirements, extractRequirements } from '../services/requirementExtractor';
 import { generateFollowUps } from '../services/followUpGenerator';
 import { generateQuestions } from '../services/questionGenerator';
 import { classifyProject } from '../services/projectClassifier';
@@ -104,6 +104,16 @@ async function recordAnswer(
   return { turn, replaced, removedQuestionIds };
 }
 
+function answerSettled(session: ProjectSession, questionId: string): boolean {
+  const question = session.askedQuestions.find((item) => item.id === questionId);
+  if (!question?.relatedId || !session.requirements) return true;
+  const conflict = session.requirements.contradictions?.find((item) => item.id === question.relatedId);
+  if (conflict) return conflict.resolution === 'resolved';
+  const requirement = allRequirements(session.requirements).find((item) => item.key === question.relatedId);
+  if (requirement) return requirement.status === 'confirmed';
+  return true;
+}
+
 function reviewPack(session: ProjectSession) {
   if (!session.classification || !session.requirements) return null;
   const assembled = assembleDraft(session.originalRequest, session.classification, session.requirements);
@@ -191,13 +201,30 @@ projectRoutes.post(
   '/answer',
   asyncHandler(async (req, res) => {
     const { sessionId, questionId, answer } = parseBody(answerSchema, req.body);
-    const { saved, value: recorded } = await mutateSession(sessionId, async (session) => recordAnswer(session, questionId, answer));
+    const { saved, value: recorded } = await mutateSession(sessionId, async (session) => {
+      const result = await recordAnswer(session, questionId, answer);
+      const settledAnswers = session.answers.filter((item) => answerSettled(session, item.questionId));
+      const questions = session.classification && session.requirements
+        ? await generateQuestions({
+          request: session.originalRequest,
+          classification: session.classification,
+          requirements: session.requirements,
+          answers: session.answers,
+          askedIds: settledAnswers.map((item) => item.questionId),
+          askedTexts: settledAnswers.map((item) => item.question),
+          limit: 8
+        })
+        : [];
+      remember(session, questions);
+      return { ...result, questions };
+    });
     const pack = reviewPack(saved);
     res.json({
       sessionId,
       answer: recorded.turn,
       replaced: recorded.replaced,
       removedQuestionIds: recorded.removedQuestionIds,
+      questions: recorded.questions,
       requirements: saved.requirements,
       answeredQuestionIds: [...new Set(saved.answers.map((item) => item.questionId))],
       ...(pack ?? {}),

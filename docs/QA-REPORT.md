@@ -181,8 +181,8 @@ Record whether they finished, where they paused, the time, trouble editing, trou
 Reviewer observations from the browser pass above, labelled as this reviewer’s own pass:
 
 - Empty input, generation, evidence, editing, the checklist, and copying were all completable from the screen.
-- The audience question “Who is the primary audience…” still appeared after “Patients” was already a confirmed line. The question also asks what action they should take, which the request did not say. It is easy to read the whole question as asking for a fact already on screen.
-- “Which of these limits should the first version follow?” is generic next to a specific contradiction question.
+- The audience question “Who is the primary audience…” still appeared after “Patients” was already a confirmed line. Phase 3 stops that question when the request names the audience.
+- “Which of these limits should the first version follow?” was generic. Phase 3 asks “What limit must the first version follow?” and skips it when a contradiction question already covers that decision.
 - Saving an answer that touches a different field still offers a conflict banner for an objective the reviewer had edited. The edited sentence was kept.
 
 The contradiction-answer bug in the next section was the only broken step in that pass. It is fixed and was rechecked in the browser.
@@ -202,8 +202,8 @@ The contradiction-answer bug in the next section was the only broken step in tha
 - “Files in 3 weeks” without launch or deadline wording was left unconfirmed in the live design case.
 - The live ecommerce features were not recovered under the words catalogue, cart, and Stripe.
 - Hindi text is not extracted. English amounts and durations in the same request can be.
-- A named audience does not always suppress the generic audience question.
-- The generic limits question still fills a spare slot.
+- A named audience such as “engineering students” or “customers” no longer produces “Who is this for?”. A more specific audience distinction that the request never names can still be missing.
+- The old “Which of these limits…” wording is replaced by a direct limit question, and it is omitted when an unresolved constraint contradiction already asks the same decision.
 - Several clients can still exhaust a small Gemini quota. Lower `GENERATION_RATE_LIMIT` on any public live server.
 - Sessions are memory-only and disappear on restart.
 - Upstream Gemini error strings are still logged after key redaction.

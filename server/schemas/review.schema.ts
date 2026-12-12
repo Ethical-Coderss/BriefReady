@@ -24,6 +24,7 @@ export const checklistItemSchema = z.object({
 export type ChecklistItem = z.infer<typeof checklistItemSchema>;
 
 export const draftBriefSchema = z.object({
+  title: z.string(),
   overview: z.string(),
   objective: z.string(),
   confirmedScope: z.array(z.string()),

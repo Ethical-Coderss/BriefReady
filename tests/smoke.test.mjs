@@ -66,7 +66,8 @@ test('questions are prioritised, unique and relevant to the project', async () =
     askedIds: [],
     limit: 8
   });
-  assert.equal(questions.length, 8);
+  assert.ok(questions.length > 0);
+  assert.ok(questions.length <= 8);
   assert.equal(new Set(questions.map((q) => q.id)).size, questions.length);
   assert.ok(questions.every((q) => ['Critical', 'Important', 'Optional'].includes(q.priority)));
   assert.ok(questions.every((q) => q.reason.length > 0));
@@ -172,7 +173,8 @@ test('all backend endpoints work in mock mode', async (t) => {
 
   const questions = await post('/api/project/questions', { sessionId, limit: 5 });
   assert.equal(questions.status, 200);
-  assert.equal(questions.body.questions.length, 5);
+  assert.ok(questions.body.questions.length > 0);
+  assert.ok(questions.body.questions.length <= 5);
   const target = questions.body.questions.find((q) => /authentication|accounts/i.test(q.text)) ?? questions.body.questions[0];
 
   const answered = await post('/api/project/answer', { sessionId, questionId: target.id, answer: 'Yes, please.' });

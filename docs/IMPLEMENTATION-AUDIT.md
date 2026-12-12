@@ -2,6 +2,22 @@
 
 Phase 0 recorded the baseline. Phase 1 changed the backend. Phase 2 added evidence validation, contradiction detection, and priority questions. Phase 3 adds `POST /api/project/review`, which returns a draft brief in one call. Later phases replaced the six-screen shell with the two-panel workspace. Where an older section disagrees with a later phase, the later phase is the current behavior. The API contract is [API.md](API.md). The three Round 1 improvements are explained in [THREE-IMPROVEMENTS.md](THREE-IMPROVEMENTS.md).
 
+## Phase 3 (12 December 2026)
+
+Phase 2 checkpoint: `e7960a06de2617373a5b8d7fde77a93dc26887df`, committed locally and not pushed. `POST /api/project/review` was already the unified pipeline. This pass did not add a second endpoint.
+
+| Change | Result |
+|---|---|
+| Question list padded toward 8 from the knowledge library | Stopped. The list is at most 8 and can be shorter or empty. |
+| Named audience still produced an audience question | A request that names students, customers, patients, or a similar group no longer asks who the work is for. |
+| “Which of these limits…” | Replaced with a direct limit question, and omitted when a constraint contradiction already asks it. |
+| Answer response | Returns the refreshed open question list with the updated brief, checklist, evidence, ambiguities, and contradictions. |
+| Draft title | `draft.title` is `To be confirmed`. No name is invented. |
+
+`npm test` after this pass: server TypeScript passed, Vite production build passed, **48 tests passed, 0 failed**. `npx tsc -p client/tsconfig.json --noEmit` passed. Mock evaluation on the same 19 cases: question total 117 (was 152 when the list was padded), duplicate rate 0, label agreement 1, median latency 24 ms. Gemini call count is unchanged: 3 per live review. The draft is still local.
+
+Live check, `gemini-3.5-flash-lite`: the two-budget request returned HTTP 200 in 3377 ms with the budget left `To be confirmed`. The educational-site request returned HTTP 200 in 4366 ms and the checker failed without a saved reason. A second call of that request, 6580 ms, confirmed the audience and the ₹40,000 budget in both the finding and the draft, and did not ask who the site is for.
+
 ## Phase 2 completion pass (12 December 2026)
 
 Starting commit: `0a980364ad63d40a18e931766f5928af0a1d87a6`. This pass did not replace the workspace, the editor, or the Phase 1 extraction rules. It closed the remaining gaps in the three promised improvements.

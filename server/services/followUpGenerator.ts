@@ -118,20 +118,6 @@ function mockFollowUps(session: ProjectSession): Question[] {
 
   const fresh = keepFresh(results, session);
   if (fresh.length > 0) return fresh;
-
-  const library = knowledge.questionCategories.flatMap((group) =>
-    group.questions.map((question) => ({
-      id: makeQuestionId('Follow-up', question.text),
-      category: 'Follow-up',
-      text: question.text,
-      priority: question.priority,
-      reason: question.reason,
-      relatedId: null,
-      answered: false
-    }))
-  );
-  const related = keepFresh(library, session).filter((question) => relatesToAnswers(question.text, session.answers));
-  if (related.length > 0) return related.slice(0, 4);
   return tiedToLatestAnswer(session);
 }
 

@@ -114,7 +114,6 @@ test('mocked Gemini output is checked against the request and the current answer
     askedIds: [],
     limit: 8
   });
-  assert.ok(questions.length >= 5);
   assert.ok(questions.length <= 8);
   assert.equal(new Set(questions.map((item) => item.text)).size, questions.length);
   assert.ok(questions.every((item) => item.relatedId));

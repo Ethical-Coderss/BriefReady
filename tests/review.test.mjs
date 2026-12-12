@@ -47,8 +47,12 @@ test('one review request returns a consistent draft without any answers', async 
   assert.equal(body.meta.modelCalls, 0);
   assert.deepEqual(body.meta.parallel, ['questions', 'draft']);
   assert.equal(body.meta.steps.find((step) => step.name === 'draft').source, 'deterministic');
-  assert.ok(body.questions.length >= 5);
+  assert.ok(body.questions.length > 0);
   assert.ok(body.questions.length <= 8);
+  assert.equal(body.draft.title, 'To be confirmed');
+  assert.ok(body.questions.every((item) => item.text.trim()));
+  assert.equal(new Set(body.questions.map((item) => item.id)).size, body.questions.length);
+  assert.ok(!body.questions.some((item) => /who is this for|target audience|primary audience/i.test(item.text)));
   assert.notEqual(body.draft.budget, 'To be confirmed');
   assert.match(body.draft.budget, /8000/);
   assert.match(body.draft.timeline, /8 weeks/);

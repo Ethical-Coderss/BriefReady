@@ -98,8 +98,8 @@ test('questions come from open findings, stay prioritised, and are not repeated'
     askedIds: [],
     limit: 12
   });
-  assert.ok(questions.length >= 5);
   assert.ok(questions.length <= 8);
+  assert.ok(questions.some((item) => item.priority === 'Critical'));
   assert.ok(questions.every((item) => item.relatedId));
   const rank = { Critical: 0, Important: 1, Optional: 2 };
   for (let index = 1; index < questions.length; index += 1) {

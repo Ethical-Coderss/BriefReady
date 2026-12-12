@@ -42,6 +42,7 @@ type ApiMeta = { notice?: string };
 type QuestionsResponse = { questions?: Question[]; requirements?: Requirements; meta?: ApiMeta };
 type AnswerResponse = {
   requirements?: Requirements;
+  questions?: Question[];
   replaced?: boolean;
   removedQuestionIds?: string[];
   draft?: DraftBrief;
@@ -401,9 +402,12 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       if (!shouldApplyResponse(sessionAtStart, sessionRef.current, epoch, epochRef.current)) return;
       const removed = new Set(result.removedQuestionIds ?? []);
       setAnswers((current) => ({ ...current, [question.id]: answer }));
-      setQuestions((current) => current
-        .map((item) => item.id === question.id ? { ...item, answered: true } : item)
-        .filter((item) => !removed.has(item.id)));
+      if (result.questions) setQuestions(result.questions);
+      else {
+        setQuestions((current) => current
+          .map((item) => item.id === question.id ? { ...item, answered: true } : item)
+          .filter((item) => !removed.has(item.id)));
+      }
       if (removed.size > 0) {
         setFollowUps((current) => current.filter((item) => !removed.has(item.id)));
       }

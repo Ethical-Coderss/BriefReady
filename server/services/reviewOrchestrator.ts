@@ -112,6 +112,7 @@ export function assembleDraft(
   const knowledge = knowledgeForCategory(classification.category);
   const criteria = sentences(request).filter((sentence) => ACCEPTANCE.test(sentence));
   const draft: DraftBrief = {
+    title: TO_BE_CONFIRMED,
     overview: `Project type: ${knowledge.label}. ${objective === TO_BE_CONFIRMED ? 'The objective is still to be confirmed.' : `Objective: ${objective}`}`,
     objective,
     confirmedScope: orPending(confirmedScope),

@@ -5,6 +5,10 @@
 
 const RULES: Array<{ ask: RegExp; known: RegExp }> = [
   {
+    ask: /\b(target audience|who is this for|who will use|primary audience|who is your audience|who is the audience|who are the users)\b/i,
+    known: /\b(students?|customers?|patients?|teachers?|parents?|managers?|riders?|visitors?|employees?|staff|clients?)\b/i
+  },
+  {
     ask: /\bbudget\b/i,
     known: /\bbudget\b[^.\n]{0,80}[$£€₹]\s?\d|[$£€₹]\s?\d[^.\n]{0,40}\bbudget\b/i
   },

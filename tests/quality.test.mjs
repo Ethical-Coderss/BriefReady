@@ -172,7 +172,8 @@ test('questions skip supplied facts, stay in priority order and avoid technical 
     askedIds: [],
     limit: 12
   });
-  assert.ok(questions.length >= 8);
+  assert.ok(questions.length <= 8);
+  assert.ok(!questions.some((item) => /target audience|who is this for|primary audience/i.test(item.text)));
   assert.equal(new Set(questions.map((item) => item.id)).size, questions.length);
   assert.ok(questions.every((item) => isClientLanguage(item.text)));
   assert.ok(!questions.some((item) => /\bwhich payment methods\b/i.test(item.text)));
