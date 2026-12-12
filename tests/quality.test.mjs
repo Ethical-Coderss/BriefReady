@@ -422,4 +422,11 @@ test('invalid configuration fails at startup instead of running with a bad setti
   const model = run({ GEMINI_MODEL: 'gemini 3' });
   assert.notEqual(model.status, 0);
   assert.match(`${model.stderr}\n${model.stdout}`, /GEMINI_MODEL/);
+
+  const insecureBase = run({ GEMINI_API_BASE_URL: 'http://api.example.test/v1beta' });
+  assert.notEqual(insecureBase.status, 0);
+  assert.match(`${insecureBase.stderr}\n${insecureBase.stdout}`, /must use HTTPS/);
+
+  const loopbackBase = run({ GEMINI_API_BASE_URL: 'http://127.0.0.1:9000/v1beta' });
+  assert.equal(loopbackBase.status, 0);
 });

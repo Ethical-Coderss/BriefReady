@@ -19,15 +19,20 @@ export function rateLimit(options: RateLimitOptions) {
 
   return (req: Request, res: Response, next: NextFunction): void => {
     const now = Date.now();
-    if (buckets.size > 5_000) {
-      for (const [key, bucket] of buckets) {
-        if (bucket.reset <= now) buckets.delete(key);
-      }
-    }
-
     // req.ip is the socket address unless TRUST_PROXY is enabled on the app.
     // With trust proxy on, Express takes the client from X-Forwarded-For.
     const key = req.ip || req.socket.remoteAddress || 'unknown';
+    if (!buckets.has(key) && buckets.size >= 5_000) {
+      for (const [key, bucket] of buckets) {
+        if (bucket.reset <= now) buckets.delete(key);
+      }
+      // Bound memory if many distinct source addresses are active at once.
+      if (buckets.size >= 5_000) {
+        const oldest = buckets.keys().next().value as string | undefined;
+        if (oldest) buckets.delete(oldest);
+      }
+    }
+
     const current = buckets.get(key);
     if (!current || current.reset <= now) {
       buckets.set(key, { count: 1, reset: now + options.windowMs });

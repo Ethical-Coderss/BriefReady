@@ -1,5 +1,11 @@
 # BriefReady API contract
 
+## Phase 6 security and runtime notes
+
+The current request and response contract is unchanged. JSON bodies are limited to 256 KB; request text is capped at 20,000 characters and answer text at 5,000. Session ids are unpredictable UUIDs, but they are not authentication: possession of an id grants access to that in-memory session. Sessions expire after two hours and the store evicts beyond 200. Unknown/expired sessions return 404. Writes for one session are serialized; settled queue entries are now cleaned up.
+
+The default `/api/project` cap is 60 requests per minute per process/address. Review and analyse have an additional default cap of 12 requests/minute. Behind a proxy, set `TRUST_PROXY=1` only when that proxy overwrites forwarded address headers. These limits are process-local and not a defense against distributed abuse. See [SECURITY-REVIEW.md](SECURITY-REVIEW.md).
+
 Base URL in local development: `http://localhost:3000`.
 
 The browser calls these routes on the same origin. The Gemini key is never part of a request or a response.

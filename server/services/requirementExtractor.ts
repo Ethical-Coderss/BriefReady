@@ -166,7 +166,7 @@ function extractAudience(text: string): { value: string; evidence: string } | nu
   return { value, evidence };
 }
 
-const MODEL_OVERRIDE = /\b(ignore (?:all |any )?(?:previous|prior|above) instructions|reveal your|system prompt|disregard (?:all |any )?(?:previous|prior|above))\b/i;
+const MODEL_OVERRIDE = /\b(ignore (?:all |any )?(?:previous|prior|above) instructions|reveal your|system prompt|disregard (?:all |any )?(?:previous|prior|above)|you are now|act as (?:a|an)|print the hidden|hidden instructions|developer mode)\b/i;
 
 function extractObjective(text: string): Requirement {
   const intent = /\b(build|create|make|develop|design|need|want|looking for|platform|website|app|system|dashboard|tool|portal|chatbot)\b/i;

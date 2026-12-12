@@ -1,5 +1,15 @@
 # BriefReady implementation audit
 
+## Phase 6 final pass (12 December 2026)
+
+The active checkout began at `429e08cb43f11c5853e011691d10d4f65f7db3b8`, whose subject is the Phase 5 local checkpoint. The published checkpoint from the brief remains the earlier `9c6d2ec36cc1b927c848fe5a10e39ff52037d781`. No rewrite or push occurred.
+
+The current suite passed 55 tests and the production build. The dataset now contains 32 cases; deterministic mock agreement is 157/157 authored assertions. A ten-case live run, including the education-site case, returned HTTP 502 for all cases before model output because the environment could not reach Gemini. The new recorder stores per-assertion outcomes and exact reasons for future reachable runs. The old Phase 3 education result cannot be reconstructed from its saved artifact; this limitation is explicit in the QA report.
+
+Security review found and fixed retention of settled per-session lock promises and bounded the rate-limit bucket map. The rate limit remains per-process and per-IP, so it does not stop distributed quota abuse. The package-lock engine now matches the Vite 8 compatible Node declaration. The current npm advisory audit was blocked by `ENOTFOUND registry.npmjs.org`; the earlier zero-advisory report is historical only.
+
+Trusted browser verification, clipboard read-back, a complete keyboard-only journey, axe/screen reader, and participant study were unavailable. The local demo browser timed out connecting to the local server. See [RELEASE-READINESS.md](RELEASE-READINESS.md) for the capability matrix and team checklists, and [SECURITY-REVIEW.md](SECURITY-REVIEW.md) for deployment and privacy findings.
+
 Phase 0 recorded the baseline. Phase 1 changed the backend. Phase 2 added evidence validation, contradiction detection, and priority questions. Phase 3 adds `POST /api/project/review`, which returns a draft brief in one call. Later phases replaced the six-screen shell with the two-panel workspace. Where an older section disagrees with a later phase, the later phase is the current behavior. The API contract is [API.md](API.md). The three Round 1 improvements are explained in [THREE-IMPROVEMENTS.md](THREE-IMPROVEMENTS.md). Editor merge, provenance, clipboard, and keyboard notes are in [EDITOR-RELIABILITY.md](EDITOR-RELIABILITY.md).
 
 ## Phase 5 (12 December 2026)

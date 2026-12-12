@@ -82,7 +82,7 @@ The browser calls same-origin `/api` and `/health`. The Gemini key stays in the 
 
 ## Install
 
-Node.js 18 or newer. This workspace was tested on Node.js 26.
+Node.js 20.19 or newer, or Node.js 22.12 or newer. Vite 8 does not run on Node.js 18. This workspace was tested on Node.js 26.
 
 ```bash
 git clone https://github.com/Ethical-Coderss/BriefReady.git
@@ -158,7 +158,7 @@ The field contract is [docs/API.md](docs/API.md).
 npm test
 ```
 
-On 12 December 2026 that command passed 40 tests and 0 failed, including the production build. The same checks are summarised in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Tests cover the mock engine, evidence, contradictions, editing, evaluation labels, rate limits, and Gemini failures with `fetch` stubbed. The stubbed live tests do not measure model quality. The real Gemini sample is in the QA report.
+On 12 December 2026 that command passed 55 tests and 0 failed, including the production build. The same checks are summarised in [docs/QA-REPORT.md](docs/QA-REPORT.md). Tests cover the mock engine, evidence, contradictions, editing, evaluation labels, rate limits, and Gemini failures with `fetch` stubbed. The stubbed live tests do not measure model quality. The current live Gemini recheck was blocked by outbound network failures; see the QA report for the prior historical sample and the new failed cases.
 
 The labelled requests are in `evaluation/dataset.json`.
 

@@ -1,5 +1,11 @@
 # BriefReady UX review
 
+## Phase 6 verification status (12 December 2026)
+
+The current focused browser could not connect to the local mock server (`ERR_CONNECTION_TIMED_OUT`), so this pass made no new claims about trusted browser behavior. Earlier screenshots and mock-browser scenarios remain historical observations. The capability matrix now marks actual copy/read-back and interactive evidence highlighting as partial pending a trusted browser pass.
+
+Automated source review found native buttons, labelled inputs, status/live regions, programmatic focus targets, and `:focus-visible` styles. It did not establish that every control is named correctly in a screen reader, that focus is visibly distinguishable in the foreground, or that keyboard users can finish the workflow. No axe scan, screen reader pass, contrast measurement, or trusted keyboard-only journey ran. Use the steps in [RELEASE-READINESS.md](RELEASE-READINESS.md) before claiming accessibility verification.
+
 Phase 4, 12 December 2026. The starting commit is `8721593f85b5b9353e0e83d5d217f91e59f15bf5`. These notes describe the local mock UI. No outside participants were recruited, so there is no participant feedback to report.
 
 ## Original problems

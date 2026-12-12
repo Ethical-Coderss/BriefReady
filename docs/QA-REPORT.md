@@ -1,5 +1,47 @@
 # BriefReady QA report
 
+## Phase 6B — verification recovery (12 December 2026)
+
+### Network diagnosis
+
+No external request reached a provider. A no-key `fetch` to the configured Gemini HTTPS endpoint failed with `TypeError` / `ENOTFOUND`; PowerShell `Resolve-DnsName` returned `Access is denied`. `npm audit --json` independently failed with `getaddrinfo ENOTFOUND registry.npmjs.org`. The npm registry setting is the standard `https://registry.npmjs.org/`. No proxy environment variables were present. Because name resolution failed before TCP connection or TLS negotiation, this run cannot distinguish execution-network policy from host firewall or DNS policy, and it does not establish a Gemini outage, TLS defect, or model/key problem. The endpoint hostname and HTTPS scheme match the documented configuration.
+
+No additional Gemini evaluations were sent after the repeated DNS failure. The prior ten failed synthetic cases and their exact error rows remain intact in `evaluation/live-metrics.json`. The Phase 6B audit did not overwrite those records. The prior one-off runner invocation explicitly set `GEMINI_MAX_RETRIES=0` to avoid spending time on repeat DNS lookups; the repository default remains two bounded retries. DNS `ENOTFOUND` is not evidence that retries would help. The committed evaluation records therefore remain a failed connectivity sample, not model-quality results.
+
+### Dependency audit
+
+`npm audit --json` again failed before it could retrieve advisories. No vulnerability count, severity, or production-versus-development advisory assessment can be reported. No dependency fix was attempted without advisory data. Production dependencies are the five entries under `dependencies` in `package.json`; the remaining eight direct entries are development tooling/types, but vulnerability status for both groups is unknown until npm is reachable.
+
+### Browser and accessibility recovery
+
+No trusted browser session or local Playwright package was available to complete UI verification. The earlier local browser connection timed out. Clipboard read-back, individual copy buttons, answer/merge interactions, reset/new-review confirmations, and expiry recovery therefore remain unverified by browser in Phase 6B. Keyboard-only completion, axe, and screen-reader checks likewise remain outstanding. The manual scripts below are the current handoff for a network-enabled developer workstation with a focused browser.
+
+`npm test` was rerun for Phase 6B: **55 passed, 0 failed**, including server compilation and client production build. The local mock evaluation remains 32 cases / 157 authored assertions; it is not live AI accuracy.
+
+## Phase 6 — final verification (12 December 2026)
+
+The source checkout began at `429e08cb43f11c5853e011691d10d4f65f7db3b8`. That local commit is already titled `fix: preserve manual edits, checklist state and output provenance`; it is not the published checkpoint SHA listed in the Phase 6 brief. No history was rewritten, pushed, or deployed.
+
+After the Phase 6 regression fix, `npm test` passed **55 tests, 0 failed** and built the server and client. This includes a 32-case deterministic mock dataset (157 deterministic assertions, all passed). It is agreement against authored rules, not independent semantic accuracy. The standalone mock benchmark measured 8 short reviews at **5/8.5/121 ms** min/median/max, a **17,639-character** request at **27 ms**, two independent sessions at **8 ms** each, and two serialized writes to one session at **11 and 16 ms**; all returned expected statuses. An unknown/expired session returned 404. Creating 201 sessions directly retained the newest and evicted the oldest, confirming the 200-session cap.
+
+### Live Gemini sample
+
+The key is configured locally, but outbound Gemini access failed immediately with a Node `TypeError` in each request. A controlled 10-case sample used synthetic requests and `GEMINI_MAX_RETRIES=0`; it included the education audience case (`known-audience`), budget and offline conflicts, injection, ecommerce, mobile, AI, dashboard, automation, and vague website. **10/10 returned HTTP 502 `GEMINI_ERROR: Could not reach Gemini. Check the network and try again.`** Failed-request latency was 5/15/84 ms min/median/max (mean 21 ms); successful latency is unavailable. Each failure occurred on the first classification model call (`modelCalls: 1`, no retry). No model response was available, so schema success, evidence accuracy, contradictions, question quality, consistency, and model latency are not measurable in this run. Per-case inputs, expected behavior, actual failure, status, timestamp, model, and assertion details are in [live-metrics.json](../evaluation/live-metrics.json). The earlier successful 19-case sample in this report is historical and must not be combined with this unavailable run. Selected-case consistency repeats could not be assessed.
+
+The live runner now stores individual assertion names, expected and actual values, exact failure reasons, case/run/attempt, input, timestamp, status, source and model metadata, and keeps a failed attempt when it retries. No Gemini response body or key is written. The historical Phase 3 educational result has no saved assertion output, so its original failure cannot be reconstructed; the recorder now preserves that detail on future runs.
+
+### Browser, clipboard, accessibility, participants
+
+The focused in-app browser could not connect to the local server (`ERR_CONNECTION_TIMED_OUT` for `127.0.0.1:3018`), so this Phase 6 pass did not claim any trusted UI interactions. Actual OS clipboard read-back, each copy action, accepting a conflict banner, manual-edit conflict handling, destructive reset confirmation, and new-review replacement confirmation remain **unverified in a trusted browser**. Prior mock-browser observations and unit tests are historical evidence only. Use the checklist in [RELEASE-READINESS.md](RELEASE-READINESS.md) for manual verification.
+
+The accessibility pass is source and automated-test review only. No trusted keyboard-only completion, axe scan, or screen reader check was possible. Static calculations for sampled text/focus tokens against their page backgrounds exceeded 4.5:1 for text and 3:1 for focus; this does not cover every component, state, or theme combination. Existing labels, native button semantics, live regions, focus targets, and focus CSS are present, but these are not a WCAG conformance result. No participants were available; the team script is in [RELEASE-READINESS.md](RELEASE-READINESS.md).
+
+### Dependency and release checks
+
+`npm audit --json` could not reach `registry.npmjs.org` (`ENOTFOUND`), so current advisory status is unknown. The installed tree was not changed to chase unverified advisories. The declared Node engine and package-lock root now agree with Vite 8 (`^20.19.0 || >=22.12.0`); this environment runs Node 26. The production server started with documented mock configuration and served `/health`; Docker image build was not repeated because Docker availability was not established in this pass.
+
+The production bundle check and checks for ignored `.env`, server-only key use, generic client errors, React text rendering, bounded request text/body size, session TTL/capacity, and single-process deployment are recorded in [SECURITY-REVIEW.md](SECURITY-REVIEW.md). The online dependency audit and real Gemini evaluation are external-network blockers, not passing checks.
+
 Date: 12 December 2026. This report records measurements from this workspace. It does not claim that the model is perfectly accurate.
 
 The counts in the sections below are the counts from the pass that wrote them. Phase 4 recorded 49 passing tests. Phase 5 adds `tests/editor-reliability.test.mjs` and is recorded at the end of this file. Use that later section for the current editor checks.

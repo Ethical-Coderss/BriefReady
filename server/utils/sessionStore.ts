@@ -38,7 +38,17 @@ export function withSessionLock<T>(id: string, work: () => Promise<T>): Promise<
   const run = previous.catch(() => undefined).then(work);
   const settled = run.then(() => undefined, () => undefined);
   tails.set(id, settled);
+  // Do not retain one promise per session forever. Keep the tail while work is
+  // queued, then remove only the latest tail so concurrent writes stay ordered.
+  void settled.then(() => {
+    if (tails.get(id) === settled) tails.delete(id);
+  });
   return run;
+}
+
+/** Internal diagnostic used by regression tests; not exposed through the API. */
+export function pendingSessionLockCount(): number {
+  return tails.size;
 }
 
 function prune(): void {

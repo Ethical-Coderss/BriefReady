@@ -1,5 +1,9 @@
 # Three improvements
 
+## Phase 6 evaluation update (12 December 2026)
+
+The shared evaluation set now has 32 cases and the mock run passed 157/157 deterministic assertions. These are authored-rule checks, not human semantic accuracy. The new live recorder preserves each assertion result and failed attempt. In this environment its 10-case run returned 10/10 HTTP 502 network failures before Gemini output, so none of the three capabilities received a new live quality score. See [QA-REPORT.md](QA-REPORT.md) and [live-metrics.json](../evaluation/live-metrics.json).
+
 These are the three Round 1 capabilities: evidence validation, contradiction detection, and priority-based clarification. They run in mock mode and again on the way out of a live Gemini extraction. The workspace shows quotations, contradictions, and the question list on the same page as the editable brief.
 
 The test counts below are from the suite and the QA sample already recorded. They are not a claim that every future request will be classified perfectly.

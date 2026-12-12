@@ -1,5 +1,9 @@
 # Editor reliability
 
+## Phase 6 verification status (12 December 2026)
+
+The five editor regression cases continue to pass within the 55-test suite, including manual edit preservation, merge conflict state, checklist provenance, and exports built from current edits. This pass could not reach the local browser, so accept/keep conflict-banner actions and real clipboard read-back remain pending trusted UI verification. Historical scenario results are not promoted as new Phase 6 browser results. The exact manual steps are in [RELEASE-READINESS.md](RELEASE-READINESS.md).
+
 Phase 5, 12 December 2026. Starting commit `9c6d2ec36cc1b927c848fe5a10e39ff52037d781` (`feat: keep the request and evidence beside the editable brief`). That commit is already on `origin/main`. The Phase 5 prompt also asked for a local checkpoint with the subject `feat: improve workspace usability, evidence highlighting and editor presentation`. That commit was not created: the Phase 4 tree was already committed and pushed under the subject above, and an empty or amended commit would rewrite published history.
 
 The editor is still plain text fields. No rich-text library was added. Sessions stay in memory. Evidence rules were not loosened.

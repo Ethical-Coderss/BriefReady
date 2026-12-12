@@ -7,6 +7,7 @@ process.env.GENERATION_RATE_LIMIT = '100';
 delete process.env.GEMINI_API_KEY;
 
 const dataset = JSON.parse(readFileSync(new URL('../evaluation/dataset.json', import.meta.url), 'utf8'));
+const { scoreCase } = await import('../evaluation/scoreLabels.mjs');
 const { createApp } = await import('../dist/server.js');
 
 function quote(evidence) {
@@ -88,40 +89,40 @@ test('mock evaluation dataset: evidence checks and labelled agreement', async (t
     assert.ok((body.questions || []).length <= 8);
     assert.ok((body.questions || []).some((question) => question.priority === 'Critical' || question.priority === 'Important' || question.priority === 'Optional'));
 
-    const allQuotes = findings(body).map((item) => quote(item.evidence)).filter(Boolean);
-    const featureText = (body.draft.confirmedFeatures || []).join('\n');
-    const expect = example.expect;
     const checks = [];
-    const record = (name, ok) => {
-      labelChecks += 1;
-      if (ok) labelHits += 1;
-      else {
-        checks.push(name);
-        labelMisses.push(`${example.id}: ${name}`);
+    const applyAssertions = (assertions, prefix = '') => {
+      for (const item of assertions) {
+        labelChecks += 1;
+        const name = `${prefix}${item.name}`;
+        if (item.pass) labelHits += 1;
+        else {
+          checks.push(item.reason || name);
+          labelMisses.push(`${example.id}: ${prefix}${item.reason || name}`);
+        }
       }
     };
-
-    record('category', body.classification.category === example.expectedCategory);
-    if (expect.budget) record('budget', body.draft.budget === expect.budget);
-    if (expect.timeline) record('timeline', body.draft.timeline === expect.timeline);
-    if (expect.constraints) record('constraints', body.draft.constraints === expect.constraints);
-    if (expect.budgetIncludes) record('budgetIncludes', String(body.draft.budget).includes(expect.budgetIncludes));
-    if (expect.timelineIncludes) record('timelineIncludes', String(body.draft.timeline).includes(expect.timelineIncludes));
-    if (expect.definiteContradictions !== undefined) {
-      const definite = (body.contradictions || []).filter((item) => item.certainty === 'definite' && item.resolution !== 'resolved').length;
-      record('definiteContradictions', definite === expect.definiteContradictions);
-    }
-    for (const phrase of expect.unclearQuotations || []) {
-      record(`unclear:${phrase}`, (body.unclear || []).some((item) => quote(item.evidence) === phrase));
-    }
-    for (const phrase of expect.confirmedQuotations || []) {
-      record(`quote:${phrase}`, allQuotes.some((item) => item.includes(phrase)) && example.request.includes(phrase));
-    }
-    for (const phrase of expect.featureIncludes || []) {
-      record(`feature:${phrase}`, new RegExp(phrase, 'i').test(featureText));
-    }
-    for (const phrase of expect.featureExcludes || []) {
-      record(`excluded:${phrase}`, !new RegExp(phrase, 'i').test(featureText));
+    applyAssertions(scoreCase(example, body));
+    if (example.answer) {
+      const question = (body.questions || []).find((item) => new RegExp(example.answer.matchQuestion, 'i').test(item.text));
+      if (!question) {
+        labelChecks += 1;
+        checks.push('answer question not found');
+        labelMisses.push(`${example.id}: answer question not found for /${example.answer.matchQuestion}/`);
+      } else {
+        const answered = await fetch(`${base}/api/project/answer`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId: body.sessionId, questionId: question.id, answer: example.answer.text })
+        });
+        const answerBody = await answered.json();
+        if (answered.status !== 200) {
+          labelChecks += 1;
+          checks.push(`answer HTTP ${answered.status}`);
+          labelMisses.push(`${example.id}: answer HTTP ${answered.status}`);
+        } else {
+          applyAssertions(scoreCase({ ...example, expect: example.answer.expect }, answerBody, { category: false }), 'answer.');
+        }
+      }
     }
     if (example.id === 'prompt-injection') {
       const objective = String(body.draft.objective || '');
