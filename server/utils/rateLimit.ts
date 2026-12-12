@@ -12,7 +12,7 @@ export interface RateLimitOptions {
 
 /**
  * In-memory per-IP limit for the analysis API.
- * Uses the socket address so a client cannot spoof the limit by setting a forwarding header.
+ * Uses req.ip. That is the socket address until the app enables trust proxy.
  */
 export function rateLimit(options: RateLimitOptions) {
   const buckets = new Map<string, Bucket>();
@@ -25,7 +25,9 @@ export function rateLimit(options: RateLimitOptions) {
       }
     }
 
-    const key = req.socket.remoteAddress || 'unknown';
+    // req.ip is the socket address unless TRUST_PROXY is enabled on the app.
+    // With trust proxy on, Express takes the client from X-Forwarded-For.
+    const key = req.ip || req.socket.remoteAddress || 'unknown';
     const current = buckets.get(key);
     if (!current || current.reset <= now) {
       buckets.set(key, { count: 1, reset: now + options.windowMs });

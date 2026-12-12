@@ -24,6 +24,12 @@ export class NotFoundError extends AppError {
   }
 }
 
+export class ConflictError extends AppError {
+  constructor(message: string) {
+    super(409, 'CONFLICT', message);
+  }
+}
+
 export class GeminiRequestError extends AppError {
   constructor(message: string, public readonly upstreamStatus?: number) {
     super(502, 'GEMINI_ERROR', message);

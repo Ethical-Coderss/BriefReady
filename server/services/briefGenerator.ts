@@ -7,13 +7,16 @@ import type { ProjectSession, Requirement } from '../schemas/project.schema';
 import { latestAnswers } from '../utils/answers';
 import { alreadyProvided, knownCorpus, tooSimilar } from '../utils/coverage';
 import { isClientLanguage } from '../utils/clientLanguage';
+import { isHedged, sentences } from '../utils/text';
 import { makeQuestionId } from '../utils/questionIds';
 import { KNOWLEDGE_FALLBACK_NOTICE, withProcessingNotice } from '../utils/processingNotice';
+import { evidenceText } from './evidence';
 import { allRequirements } from './requirementExtractor';
 
 function describe(requirement: Requirement): string {
   const value = requirement.value ?? requirement.note ?? 'not yet specified';
-  const evidence = requirement.evidence ? ` (evidence: "${requirement.evidence}")` : '';
+  const quotation = evidenceText(requirement.evidence);
+  const evidence = quotation ? ` (evidence: "${quotation}")` : '';
   return `${requirement.label}: ${value}${evidence}`;
 }
 
@@ -51,9 +54,23 @@ function asRisk(item: string): string {
 function buildFactBrief(session: ProjectSession): ProjectBrief {
   const requirements = session.requirements;
   const all = requirements ? allRequirements(requirements) : [];
+  const contradictions = requirements?.contradictions ?? [];
+  const blocked = (item: Requirement): boolean => {
+    const quote = evidenceText(item.evidence).toLowerCase();
+    return contradictions.some((conflict) => {
+      if (conflict.resolution !== 'unresolved' || conflict.certainty !== 'definite') return false;
+      const first = conflict.firstQuotation.toLowerCase();
+      const second = conflict.secondQuotation.toLowerCase();
+      if (quote && (quote.includes(first) || first.includes(quote) || quote.includes(second) || second.includes(quote))) return true;
+      if (conflict.category === 'Budget' && item.key === 'budget') return true;
+      if (conflict.category === 'Deadline' && item.key === 'timeline') return true;
+      if (conflict.category === 'Constraints' && item.key === 'constraints') return true;
+      return false;
+    });
+  };
   const scoped = all.filter((item) => item.key !== 'deliverables');
-  const confirmed = scoped.filter((item) => item.status === 'confirmed');
-  const unclear = scoped.filter((item) => item.status === 'unclear');
+  const confirmed = scoped.filter((item) => item.status === 'confirmed' && !blocked(item));
+  const unclear = scoped.filter((item) => item.status === 'unclear' || (item.status === 'confirmed' && blocked(item)));
   const missing = scoped.filter((item) => item.status === 'missing');
 
   const knowledge = knowledgeForCategory(session.classification?.category ?? 'custom');
@@ -76,7 +93,10 @@ function buildFactBrief(session: ProjectSession): ProjectBrief {
     .map((question) => question.text)
     .filter((text) => !unansweredAsked.some((existing) => tooSimilar(existing, text)));
 
-  const remainingQuestions = unique([...unansweredAsked, ...unasked]).slice(0, Math.max(8, unansweredAsked.length));
+  const conflictQuestions = contradictions
+    .filter((conflict) => conflict.resolution === 'unresolved')
+    .map((conflict) => conflict.question);
+  const remainingQuestions = unique([...conflictQuestions, ...unansweredAsked, ...unasked]).slice(0, Math.max(8, unansweredAsked.length));
 
   const label = knowledge.label;
   const overviewParts = [
@@ -109,7 +129,17 @@ function buildFactBrief(session: ProjectSession): ProjectBrief {
     acceptanceCriteria: criteriaSource.map((item) => asProposal(`check that ${item.label} matches "${item.value ?? ''}".`)),
     remainingQuestions,
     risks: unique(risks),
-    suggestions: unique(knowledge.commonMissingRequirements.map((gap) => `Consider defining: ${gap}.`))
+    suggestions: unique(knowledge.commonMissingRequirements.map((gap) => `Consider defining: ${gap}.`)),
+    conflicts: unique((requirements?.conflicts ?? []).map((conflict) =>
+      `${conflict.label}: ${conflict.statements.map((statement) => `"${statement}"`).join(' vs ')}`
+    )),
+    contradictions: unique(contradictions.map((conflict) =>
+      `${conflict.certainty === 'definite' ? 'Conflict' : 'Possible tension'} (${conflict.severity}, ${conflict.resolution}): ${conflict.description} "${conflict.firstQuotation}" vs "${conflict.secondQuotation}". ${conflict.explanation} Ask: ${conflict.question}`
+    )),
+    vagueWording: unique([
+      ...sentences(session.originalRequest).filter((sentence) => isHedged(sentence)),
+      ...answers.map((turn) => turn.answer.trim()).filter((answer) => isHedged(answer))
+    ])
   });
 }
 

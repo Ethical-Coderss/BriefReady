@@ -1,0 +1,16 @@
+# Single web service. Do not scale past one instance: sessions live in process memory.
+services:
+  - type: web
+    name: briefready
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: MOCK_MODE
+        value: "true"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: GENERATION_RATE_LIMIT
+        value: "12"
+    numInstances: 1

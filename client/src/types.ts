@@ -4,11 +4,33 @@ export type ViewName = 'input' | 'analysis' | 'questions' | 'followups' | 'brief
 
 export type RequirementStatus = 'confirmed' | 'unclear' | 'missing';
 
+export type Evidence = {
+  sourceType?: 'request' | 'answer';
+  quotation?: string;
+  sourceId?: string | null;
+  start?: number | null;
+  end?: number | null;
+};
+
+export type Contradiction = {
+  id: string;
+  category?: string;
+  certainty?: 'definite' | 'potential';
+  severity?: string;
+  description?: string;
+  firstQuotation?: string;
+  secondQuotation?: string;
+  explanation?: string;
+  question?: string;
+  resolution?: 'unresolved' | 'resolved';
+};
+
 export type Requirement = {
+  key?: string;
   label?: string;
   value?: string;
   status?: string;
-  evidence?: string;
+  evidence?: Evidence | string | null;
   note?: string;
 };
 
@@ -22,6 +44,7 @@ export type Requirements = {
   budget?: Requirement;
   timeline?: Requirement;
   constraints?: Requirement;
+  contradictions?: Contradiction[];
 };
 
 export type Classification = {
@@ -36,6 +59,27 @@ export type Question = {
   priority?: string;
   text: string;
   reason?: string;
+  relatedId?: string | null;
+};
+
+export type ChecklistItem = {
+  id: string;
+  description: string;
+  evidence?: Evidence | null;
+  state?: 'confirmed' | 'needs-confirmation';
+};
+
+export type DraftBrief = {
+  overview?: string;
+  objective?: string;
+  confirmedScope?: string[];
+  confirmedFeatures?: string[];
+  deliverables?: string[];
+  constraints?: string;
+  responsibilities?: string[];
+  timeline?: string;
+  budget?: string;
+  acceptanceCriteria?: string[];
 };
 
 export type Brief = {
@@ -48,6 +92,9 @@ export type Brief = {
   remainingQuestions?: string[];
   risks?: string[];
   suggestions?: string[];
+  conflicts?: string[];
+  contradictions?: string[];
+  vagueWording?: string[];
 };
 
 export type Health = {

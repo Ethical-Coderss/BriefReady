@@ -22,6 +22,11 @@ const { isClientLanguage } = await import('../dist/utils/clientLanguage.js');
 
 const byId = Object.fromEntries(samples.map((sample) => [sample.id, sample]));
 
+function quote(evidence) {
+  if (!evidence) return '';
+  return typeof evidence === 'string' ? evidence : evidence.quotation ?? '';
+}
+
 test('mock classification covers all seven sample projects', async () => {
   for (const sample of samples) {
     const result = await classifyProject(sample.request);
@@ -36,9 +41,12 @@ test('every confirmed requirement has verbatim evidence', async () => {
     const extraction = await extractRequirements(sample.request, classification);
     for (const requirement of allRequirements(extraction)) {
       if (requirement.status === 'confirmed') {
-        assert.ok(requirement.evidence, `${sample.id}: ${requirement.key} lacks evidence`);
+        const quotation = quote(requirement.evidence);
+        assert.ok(quotation, `${sample.id}: ${requirement.key} lacks evidence`);
+        assert.equal(requirement.evidence.sourceType, 'request');
+        assert.equal(sample.request.slice(requirement.evidence.start, requirement.evidence.end), quotation);
         assert.ok(
-          sample.request.includes(requirement.evidence),
+          sample.request.includes(quotation),
           `${sample.id}: evidence for ${requirement.key} is not verbatim`
         );
       }
@@ -62,7 +70,8 @@ test('questions are prioritised, unique and relevant to the project', async () =
   assert.equal(new Set(questions.map((q) => q.id)).size, questions.length);
   assert.ok(questions.every((q) => ['Critical', 'Important', 'Optional'].includes(q.priority)));
   assert.ok(questions.every((q) => q.reason.length > 0));
-  assert.ok(questions.some((q) => /payments/i.test(q.category)));
+  assert.ok(questions.some((q) => /ship|product|content|deliver/i.test(`${q.category} ${q.text}`)));
+  assert.ok(!questions.some((q) => /which payment methods/i.test(q.text)));
 
   const second = await generateQuestions({
     request: sample.request,
@@ -151,7 +160,7 @@ test('all backend endpoints work in mock mode', async (t) => {
   const scriptSrc = html.match(/src="(\/assets\/[^"]+\.js)"/);
   assert.ok(scriptSrc, 'dashboard script is missing');
   const script = await fetch(`${base}${scriptSrc[1]}`).then((r) => r.text());
-  assert.match(script, /Analyse project/);
+  assert.match(script, /Generate brief/);
   assert.match(script, /\/api\/project\//);
   assert.ok(!script.includes('GEMINI_API_KEY'), 'frontend must not contain the API key');
 

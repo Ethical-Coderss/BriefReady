@@ -26,7 +26,8 @@ function buildQuestion(rule: FollowUpRule): Question {
     category: 'Follow-up',
     text: rule.question,
     priority: rule.priority,
-    reason: rule.reason
+    reason: rule.reason,
+    relatedId: null
   };
 }
 
@@ -76,7 +77,8 @@ function tiedToLatestAnswer(session: ProjectSession): Question[] {
     category: 'Follow-up',
     text,
     priority: 'Important',
-    reason: 'The last answer needs a more specific detail before it can shape the brief.'
+    reason: 'The last answer needs a more specific detail before it can shape the brief.',
+    relatedId: latest.questionId
   };
   const asked = new Set(session.askedQuestions.map((item) => item.id));
   if (asked.has(question.id) || !isClientLanguage(question.text)) return [];
@@ -87,6 +89,17 @@ function tiedToLatestAnswer(session: ProjectSession): Question[] {
 function mockFollowUps(session: ProjectSession): Question[] {
   const knowledge = knowledgeForCategory(session.classification?.category ?? 'custom');
   const results: Question[] = [];
+  for (const conflict of session.requirements?.contradictions ?? []) {
+    if (conflict.resolution === 'resolved') continue;
+    results.push({
+      id: makeQuestionId('Contradiction', conflict.question),
+      category: 'Follow-up',
+      text: conflict.question,
+      priority: conflict.certainty === 'definite' ? 'Critical' : 'Important',
+      reason: conflict.explanation,
+      relatedId: conflict.id
+    });
+  }
 
   for (const rule of knowledge.followUpRules) {
     const triggered = session.answers.some(
@@ -109,7 +122,8 @@ function mockFollowUps(session: ProjectSession): Question[] {
       category: 'Follow-up',
       text: question.text,
       priority: question.priority,
-      reason: question.reason
+      reason: question.reason,
+      relatedId: null
     }))
   );
   const related = keepFresh(library, session).filter((question) => relatesToAnswers(question.text, session.answers));
@@ -130,7 +144,8 @@ export async function generateFollowUps(session: ProjectSession): Promise<Questi
       const questions = parsed.questions.map((question) => ({
         ...question,
         id: makeQuestionId(question.category, question.text),
-        category: question.category || 'Follow-up'
+        category: question.category || 'Follow-up',
+        relatedId: question.relatedId ?? null
       }));
       const related = keepFresh(questions, current).filter((question) => relatesToAnswers(question.text, current.answers));
       if (related.length > 0) return related;

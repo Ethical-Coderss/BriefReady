@@ -7,6 +7,8 @@ import {
   groupQuestions,
   PLACEHOLDER,
   prettyCategory,
+  evidenceQuote,
+  evidenceSource,
   priorityClass,
   requirementRows,
   requirementText,
@@ -48,7 +50,7 @@ export function RequestView() {
       <div className="panel-head">
         <div>
           <h2>Project description</h2>
-          <p className="hint">Paste the client’s message. Nothing is guessed into a confirmed fact.</p>
+          <p className="hint">Paste the client’s message. One click creates a draft brief. Answering questions is optional.</p>
         </div>
       </div>
       <div className="split">
@@ -137,10 +139,11 @@ function AnalysisBody() {
         </div>
       </div>
       <p className="muted">{classification.rationale || ''}</p>
+      <ContradictionList items={requirements.contradictions} />
       <div className="objective-block">
         <span className="field-label">Project objective</span>
         <p>{objective.value || 'Not stated by the client.'}</p>
-        {objective.evidence ? <p className="evidence">Evidence: "{objective.evidence}"</p> : null}
+        {evidenceQuote(objective.evidence) ? <p className="evidence">Evidence: "{evidenceQuote(objective.evidence)}" from the {evidenceSource(objective.evidence)}</p> : null}
       </div>
       <div className="requirements-head">
         <span className="field-label">Extracted requirements</span>
@@ -164,7 +167,7 @@ function AnalysisBody() {
               <div>
                 <div className="req-label">{label}</div>
                 {requirement.value ? <div className="req-detail">{requirement.value}</div> : null}
-                {requirement.evidence ? <div className="req-note">Evidence: "{requirement.evidence}"</div> : null}
+                {evidenceQuote(requirement.evidence) ? <div className="req-note">Evidence: "{evidenceQuote(requirement.evidence)}" from the {evidenceSource(requirement.evidence)}</div> : null}
                 {!requirement.value && requirement.note ? <div className="req-note">{requirement.note}</div> : null}
               </div>
               <div className="req-actions">
@@ -299,7 +302,7 @@ function QuestionItem({ question }: { question: Question }) {
 }
 
 export function BriefView() {
-  const { brief, briefStale, generateBrief, busy, sessionId } = useProject();
+  const { brief, draft, checklist, briefStale, generateBrief, busy, sessionId } = useProject();
   return (
     <section data-view="brief">
       <div className="panel-head">
@@ -314,7 +317,7 @@ export function BriefView() {
           </button>
         </div>
       </div>
-      {brief ? <BriefBody brief={brief} /> : (
+      {brief ? <BriefBody brief={brief} draft={draft} checklist={checklist} /> : (
         <Empty
           title={briefStale ? 'Brief needs a refresh' : 'Ready when you are'}
           text={briefStale
@@ -323,6 +326,64 @@ export function BriefView() {
         />
       )}
     </section>
+  );
+}
+
+function Fact({ label, value }: { label: string; value?: string }) {
+  return (
+    <div className="brief-panel">
+      <h4>{label}</h4>
+      <p>{value || 'To be confirmed'}</p>
+    </div>
+  );
+}
+
+function Checklist({ items }: { items: Array<{ id: string; description: string; confirmation?: string; state?: string; evidenceQuote?: string; evidence?: { quotation?: string } | string | null }> }) {
+  if (items.length === 0) return null;
+  return (
+    <div className="brief-section">
+      <h4>Deliverables checklist</h4>
+      <ul>
+        {items.map((item) => {
+          const confirmed = item.confirmation === 'confirmed' || item.state === 'confirmed';
+          const quote = item.evidenceQuote || (item.evidence && typeof item.evidence !== 'string' ? item.evidence.quotation : '');
+          return (
+            <li className="copyable-item" key={item.id}>
+              <span>
+                <span className={`status-chip status-${confirmed ? 'confirmed' : 'unclear'}`}>
+                  {confirmed ? 'Confirmed' : 'Needs confirmation'}
+                </span>
+                {' '}{item.description}
+                {quote ? ` Evidence: "${quote}"` : ''}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function ContradictionList({ items }: { items?: import('./types').Contradiction[] }) {
+  const open = (items ?? []).filter((item) => item.resolution !== 'resolved');
+  if (open.length === 0) return null;
+  return (
+    <div className="contradiction-list">
+      <span className="field-label">Contradictions</span>
+      {open.map((item) => (
+        <article className="contradiction" key={item.id}>
+          <div className="q-head">
+            <span className="q-cat">{item.category}</span>
+            <span className={`priority priority-${item.certainty === 'definite' ? 'critical' : 'important'}`}>{item.certainty === 'definite' ? 'Definite conflict' : 'Possible tension'}</span>
+          </div>
+          <p className="q-text">{item.description}</p>
+          <p className="evidence">"{item.firstQuotation}"</p>
+          <p className="evidence">"{item.secondQuotation}"</p>
+          <p className="q-reason">{item.explanation}</p>
+          <p className="q-text">{item.question}</p>
+        </article>
+      ))}
+    </div>
   );
 }
 
@@ -345,10 +406,20 @@ function BriefList({ title, items, empty, itemLabel, className }: { title: strin
   );
 }
 
-function BriefBody({ brief }: { brief: Brief }) {
-  const overview = brief.overview || 'No overview available.';
+function BriefBody({ brief, draft, checklist }: { brief: Brief; draft: import('./types').DraftBrief | null; checklist: Array<{ id: string; description: string; confirmation?: string; state?: string; evidenceQuote?: string; evidence?: { quotation?: string } | string | null }> }) {
+  const overview = draft?.overview || brief.overview || 'No overview available.';
   return (
     <div>
+      <div className="brief-grid">
+        <Fact label="Objective" value={draft?.objective} />
+        <Fact label="Budget" value={draft?.budget} />
+        <Fact label="Timeline" value={draft?.timeline} />
+        <Fact label="Constraints" value={draft?.constraints} />
+      </div>
+      <BriefList title="Confirmed scope" items={draft?.confirmedScope} empty="To be confirmed." itemLabel="scope item" className="brief-section" />
+      <BriefList title="Confirmed features" items={draft?.confirmedFeatures} empty="To be confirmed." itemLabel="feature" className="brief-section" />
+      <BriefList title="Responsibilities" items={draft?.responsibilities} empty="To be confirmed." itemLabel="responsibility" className="brief-section" />
+      <Checklist items={checklist} />
       <div className="brief-overview">
         <div className="item-head">
           <span className="field-label">Project overview</span>
@@ -356,6 +427,7 @@ function BriefBody({ brief }: { brief: Brief }) {
         </div>
         <p>{overview}</p>
       </div>
+      <BriefList title="Contradictions" items={brief.contradictions} empty="No contradictions." itemLabel="contradiction" className="brief-section" />
       <div className="brief-grid">
         <BriefList title="Confirmed requirements" items={brief.confirmedRequirements} empty="No confirmed facts yet." itemLabel="confirmed requirement" className="brief-panel hl-confirmed" />
         <BriefList title="Unclear requirements" items={brief.unclearRequirements} empty="Nothing unclear." itemLabel="unclear requirement" className="brief-panel hl-unclear" />
@@ -363,7 +435,7 @@ function BriefBody({ brief }: { brief: Brief }) {
       </div>
       <div className="brief-columns">
         <BriefList title="Deliverables" items={brief.deliverables} empty="Not yet agreed." itemLabel="deliverable" className="brief-section" />
-        <BriefList title="Acceptance criteria (proposed)" items={brief.acceptanceCriteria} empty="No criteria proposed." itemLabel="acceptance criterion" className="brief-section" />
+        <BriefList title="Acceptance criteria" items={draft?.acceptanceCriteria || brief.acceptanceCriteria} empty="To be confirmed." itemLabel="acceptance criterion" className="brief-section" />
         <BriefList title="Remaining questions" items={brief.remainingQuestions} empty="No open questions." itemLabel="remaining question" className="brief-section" />
         <BriefList title="Potential risks" items={brief.risks} empty="No risks identified." itemLabel="risk" className="brief-section" />
         <BriefList title="AI suggestions, not client facts" items={brief.suggestions} empty="No suggestions." itemLabel="suggestion" className="brief-section" />

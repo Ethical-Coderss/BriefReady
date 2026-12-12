@@ -4,7 +4,20 @@ export function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** Whole-word match, including a simple plural on the last token. */
+/** Whole-word keyword match. "ai" matches AI, not the letters inside "email". */
+export function mentionsKeyword(text: string, keyword: string): boolean {
+  const regex = new RegExp(keywordRegex(keyword).source, 'gi');
+  for (const match of text.matchAll(regex)) {
+    if (match.index === undefined) continue;
+    if (keyword.trim().toLowerCase() === 'order') {
+      const before = text.slice(Math.max(0, match.index - 3), match.index);
+      if (/in\s+$/i.test(before)) continue;
+    }
+    return true;
+  }
+  return false;
+}
+
 export function keywordRegex(keyword: string): RegExp {
   const parts = keyword.trim().split(/\s+/).map(escapeRegExp);
   const last = parts.pop() ?? '';

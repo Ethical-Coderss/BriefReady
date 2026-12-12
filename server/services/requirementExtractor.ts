@@ -9,10 +9,13 @@ import {
   type ProjectClassification,
   type QATurn,
   type Requirement,
+  type RequirementConflict,
   type RequirementExtraction,
   type RequirementStatus
 } from '../schemas/project.schema';
-import { clauseContaining, isHedged, isNegated, keywordRegex, sentences } from '../utils/text';
+import { detectContradictions } from './contradictionDetector';
+import { evidenceText, finalizeEvidence, VAGUE_DESIGN_WORD, VAGUE_TIME_WORD } from './evidence';
+import { clauseContaining, isHedged, isNegated, mentionsKeyword, sentences } from '../utils/text';
 
 const WEAK_KEYWORDS = new Set([
   'app', 'card', 'data', 'form', 'item', 'list', 'manage', 'need', 'page', 'pay', 'product',
@@ -21,7 +24,7 @@ const WEAK_KEYWORDS = new Set([
 
 const FIELD_TOPIC: Record<string, RegExp> = {
   budget: /budget|[$£€₹]/i,
-  timeline: /\b\d+\s*(?:day|days|week|weeks|month|months|year|years)\b|\b(launch|deadline|timeline)\b/i,
+  timeline: /\b(launch|deadline|go[- ]live|due date|delivery date|ship by|ready by|handover|hand over|complete by|finish by|target date|timeline)\b/i,
   design_expectations: /design|brand|colour|color|modern|minimal|responsive|mobile-friendly|mobile friendly|layout/i,
   technical_preferences: /react|next\.?js|vue|angular|python|django|node|flutter|typescript|javascript|postgresql|postgres|mysql|mongodb|firebase|supabase|aws|azure|gcp|swift|kotlin|laravel/i,
   deliverables: /deliverable|source code|handover|hand over|documentation|exports?\s+as\s+\w+/i,
@@ -71,8 +74,8 @@ function absent(key: string, label: string, note: string): Requirement {
   return requirement(key, label, 'missing', null, null, note);
 }
 
-function unclear(key: string, label: string, note: string): Requirement {
-  return requirement(key, label, 'unclear', null, null, note);
+function unclear(key: string, label: string, note: string, evidence: string | null = null): Requirement {
+  return requirement(key, label, 'unclear', null, evidence, note);
 }
 
 function downgrade(item: Requirement, note: string): Requirement {
@@ -103,12 +106,12 @@ function labelSupported(label: string, evidence: string): boolean {
 function slotFor(question: string): Slot | null {
   const text = question.toLowerCase();
   if (/\bbudget\b|\bhow much\b|\bcost range\b/.test(text)) return 'budget';
-  if (/\btimeline\b|\bdeadline\b|\blaunch date\b|\bwhen do you\b|\bhow soon\b/.test(text)) return 'timeline';
+  if (/\btimeline\b|\bdeadline\b|\blaunch date\b|\bdelivery date\b|\bwhen do you\b|\bhow soon\b/.test(text)) return 'timeline';
   if (/\btarget audience\b|\bwho will use\b|\bwho is this for\b|\bwho are the users\b/.test(text)) return 'target_audience';
   if (/\bdesign\b|\bbrand\b|\bvisual\b|\blook and feel\b|\bcolour\b|\bcolor\b/.test(text)) return 'design_expectations';
   if (/\bframework\b|\bplatform\b|\btechnology\b|\btech stack\b|\bdatabase\b/.test(text)) return 'technical_preferences';
   if (/\bdeliverable\b|\bhandover\b|\bhand over\b/.test(text)) return 'deliverables';
-  if (/\bconstraint\b|\brestriction\b|\bcompliance\b|\bmust not\b/.test(text)) return 'constraints';
+  if (/\bconstraint\b|\brestriction\b|\bcompliance\b|\bmust not\b|\boffline\b|\blive internet\b|\binternet connection\b/.test(text)) return 'constraints';
   return null;
 }
 
@@ -163,59 +166,169 @@ function extractAudience(text: string): { value: string; evidence: string } | nu
   return { value, evidence };
 }
 
+const MODEL_OVERRIDE = /\b(ignore (?:all |any )?(?:previous|prior|above) instructions|reveal your|system prompt|disregard (?:all |any )?(?:previous|prior|above))\b/i;
+
 function extractObjective(text: string): Requirement {
   const intent = /\b(build|create|make|develop|design|need|want|looking for|platform|website|app|system|dashboard|tool|portal|chatbot)\b/i;
-  const sentence = sentences(text).find((item) => item.length >= 20 && intent.test(item) && !isHedged(item));
+  const sentence = sentences(text).find((item) => item.length >= 20 && intent.test(item) && !isHedged(item) && !MODEL_OVERRIDE.test(item));
   if (!sentence) return unclear('objective', 'Project objective', 'The request does not state a clear project objective.');
+  const noun = sentence.match(/\b(website|web site|application|app|dashboard|platform|portal|store|shop)\b/i);
+  const vague = VAGUE_DESIGN_WORD.test(sentence) || VAGUE_TIME_WORD.test(sentence);
+  if (noun && vague && sentence.length < 90) {
+    const pretty = noun[1].toLowerCase() === 'web site' ? 'Website' : `${noun[1][0].toUpperCase()}${noun[1].slice(1).toLowerCase()}`;
+    return requirement('objective', 'Project objective', 'confirmed', `${pretty} is required`, noun[1]);
+  }
   return requirement('objective', 'Project objective', 'confirmed', sentence, sentence);
 }
 
-function extractBudget(text: string): Requirement {
+const DELIVERY = /\b(launch|deadline|go[- ]live|due date|delivery date|ship by|ready by|handover|hand over|complete by|finish by|target date|timeline)\b/i;
+const CALENDAR = /\b(?:by|before|on|until)\s+\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?:\.|,)?(?:\s+\d{4})?\b|\b\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?:\.|,)?(?:\s+\d{4})?\b|\b\d{4}-\d{2}-\d{2}\b/i;
+const MONEY_GLOBAL = /(?:around|about|approximately|approx\.?|under|up to|roughly|near)?\s*[$£€₹]\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:k|thousand|lakh|lakhs|crore|crores))?/gi;
+const GENERIC_FEATURE_WORDS = new Set([
+  'about', 'page', 'pages', 'order', 'work', 'news', 'form', 'forms', 'search', 'user', 'users',
+  'data', 'card', 'item', 'items', 'list', 'view', 'site', 'home', 'blog', 'shop', 'store'
+]);
+const SPECIFIC_SHORT = new Set(['cart', 'upi', 'sms', 'pdf', 'faq', 'kpi', 'gst']);
+
+function normalAmount(value: string): string {
+  return value.toLowerCase().replace(/around|about|approximately|approx\.?|under|up to|roughly|near/g, '').replace(/[\s,]/g, '');
+}
+
+function normalWhen(value: string): string {
+  return value.toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+function amountsIn(sentence: string): string[] {
+  return [...sentence.matchAll(new RegExp(MONEY_GLOBAL.source, 'gi'))].map((match) => match[0].trim());
+}
+
+function distinctBy<T>(items: T[], keyOf: (item: T) => string): T[] {
+  const seen = new Map<string, T>();
+  for (const item of items) {
+    const key = keyOf(item);
+    if (!seen.has(key)) seen.set(key, item);
+  }
+  return [...seen.values()];
+}
+
+function budgetStance(sentence: string): 'undecided' | 'absent' | null {
+  if (/\b(mention(?:ed|ing)?|discuss(?:ed|ing)?|talk about|asking about)\b/i.test(sentence) && /\bbudget\b/i.test(sentence) && /\b(no|not|without|don't|do not)\b/i.test(sentence)) {
+    return 'absent';
+  }
+  if (/\bbudget\b[^.]{0,48}\b(not decided|undecided|unknown|tbd|to be decided|isn't set|is not set|isn't decided|is not decided)\b/i.test(sentence)) {
+    return 'undecided';
+  }
+  if (/\b(no|without|haven't set|have not set|don't have|do not have)\b[^.]{0,32}\bbudget\b/i.test(sentence)) return 'undecided';
+  return null;
+}
+
+function deliveryValue(sentence: string): string | null {
+  const duration = sentence.match(DURATION);
+  if (duration?.[1]) return duration[1];
+  const date = sentence.match(CALENDAR);
+  return date ? date[0].trim() : null;
+}
+
+function firmBudgets(text: string): Array<{ value: string; sentence: string }> {
+  const found: Array<{ value: string; sentence: string }> = [];
   for (const sentence of sentences(text)) {
-    if (/\b(no budget|budget (?:is )?(?:not|unknown|tbd|undecided)|without a budget)\b/i.test(sentence) && !MONEY.test(sentence)) {
-      return unclear('budget', 'Budget', 'Budget was mentioned, but no amount was stated.');
-    }
-    if (isHedged(sentence) && /\bbudget\b|[$£€₹]/i.test(sentence)) {
-      return unclear('budget', 'Budget', 'A budget was hinted at, but it was not decided.');
-    }
-    const amount = sentence.match(MONEY);
-    if (amount && /\bbudget\b|[$£€₹]/i.test(sentence) && !isNegated(sentence, amount[0])) {
-      return requirement('budget', 'Budget', 'confirmed', amount[0].trim(), sentence);
+    if (!/\bbudget\b/i.test(sentence) || isHedged(sentence) || budgetStance(sentence)) continue;
+    for (const amount of amountsIn(sentence)) {
+      if (!isNegated(sentence, amount)) found.push({ value: amount.trim(), sentence });
     }
   }
-  if (/\bbudget\b/i.test(text)) return unclear('budget', 'Budget', 'Budget was mentioned, but no amount was stated.');
+  return found;
+}
+
+function firmDeadlines(text: string): Array<{ value: string; sentence: string }> {
+  const found: Array<{ value: string; sentence: string }> = [];
+  for (const sentence of sentences(text)) {
+    if (!DELIVERY.test(sentence) || isHedged(sentence)) continue;
+    const value = deliveryValue(sentence);
+    if (!value || isNegated(sentence, value)) continue;
+    found.push({ value, sentence });
+  }
+  return found;
+}
+
+function quoteOf(items: Array<{ sentence: string }>): string {
+  return [...new Set(items.map((item) => item.sentence))].join(' | ');
+}
+
+function answerIsTentative(answer: string): boolean {
+  return isHedged(answer) || /\b(don't know|do not know|no idea)\b/i.test(answer);
+}
+
+function keywordIsSpecific(keyword: string): boolean {
+  const normalised = keyword.trim().toLowerCase();
+  if (!normalised || WEAK_KEYWORDS.has(normalised) || GENERIC_FEATURE_WORDS.has(normalised)) return false;
+  if (normalised.includes(' ') || SPECIFIC_SHORT.has(normalised)) return true;
+  return normalised.length >= 5;
+}
+
+function extractBudget(text: string): Requirement {
+  let undecided: string | null = null;
+  for (const sentence of sentences(text)) {
+    const stance = budgetStance(sentence);
+    if (stance === 'undecided') undecided = sentence;
+    else if (isHedged(sentence) && /\bbudget\b/i.test(sentence)) undecided = sentence;
+  }
+  const distinct = distinctBy(firmBudgets(text), (item) => normalAmount(item.value));
+  if (distinct.length >= 2) {
+    return unclear('budget', 'Budget', 'Two different budgets were stated, so neither is confirmed.', distinct[0]?.sentence ?? null);
+  }
+  if (distinct.length === 1) {
+    return requirement('budget', 'Budget', 'confirmed', distinct[0].value, distinct[0].sentence);
+  }
+  if (undecided) return unclear('budget', 'Budget', 'A budget was discussed, but no single amount was committed.', undecided);
+  const mentioned = sentences(text).find((sentence) => /\bbudget\b/i.test(sentence) && budgetStance(sentence) !== 'absent');
+  if (mentioned) return unclear('budget', 'Budget', 'Budget was mentioned, but no amount was stated.', mentioned);
   return absent('budget', 'Budget', 'No budget information provided.');
 }
 
 function extractTimeline(text: string): Requirement {
+  let undecided: string | null = null;
   for (const sentence of sentences(text)) {
-    if (/\b(no|not|without)\b[^.]{0,24}\b(deadline|timeline|launch date)\b/i.test(sentence) && !DURATION.test(sentence)) {
-      return unclear('timeline', 'Timeline', 'Timing was mentioned, but no date or duration was stated.');
-    }
-    const duration = sentence.match(DURATION);
-    if (duration?.[1] && !isHedged(sentence) && !isNegated(sentence, duration[1])) {
-      return requirement('timeline', 'Timeline', 'confirmed', duration[1], sentence);
-    }
-    if (isHedged(sentence) && DURATION.test(sentence)) {
-      return unclear('timeline', 'Timeline', 'A possible timeline was mentioned, but it was not committed.');
-    }
+    if (!DELIVERY.test(sentence)) continue;
+    if (isHedged(sentence) || (/\b(no|not|without)\b/i.test(sentence) && !deliveryValue(sentence))) undecided = sentence;
   }
-  if (/\b(deadline|timeline|launch)\b/i.test(text)) {
-    return unclear('timeline', 'Timeline', 'Timing was mentioned, but no date or duration was stated.');
+  const distinct = distinctBy(firmDeadlines(text), (item) => normalWhen(item.value));
+  if (distinct.length >= 2) {
+    return unclear('timeline', 'Timeline', 'Two different delivery dates were stated, so neither is confirmed.', distinct[0]?.sentence ?? null);
   }
-  return absent('timeline', 'Timeline', 'No timeline information provided.');
+  if (distinct.length === 1) {
+    return requirement('timeline', 'Timeline', 'confirmed', distinct[0].value, distinct[0].sentence);
+  }
+  if (undecided) return unclear('timeline', 'Timeline', 'A delivery date was discussed, but it was not committed.', undecided);
+  const vagueTime = text.match(VAGUE_TIME_WORD);
+  if (vagueTime) {
+    return unclear('timeline', 'Timeline', 'This timing word is not a delivery date.', vagueTime[1] ?? vagueTime[0]);
+  }
+  return absent('timeline', 'Timeline', 'No delivery date was stated.');
 }
 
 function extractDesign(text: string): Requirement {
+  let hinted: string | null = null;
   for (const sentence of sentences(text)) {
     const match = sentence.match(DESIGN);
-    if (match && !isNegated(sentence, match[0]) && !isHedged(sentence)) {
+    const discusses = Boolean(match) || /\b(design|colour|color|look and feel|visual style)\b/i.test(sentence);
+    if (!discusses) continue;
+    if (isHedged(sentence) || (match && isNegated(sentence, match[0]))) {
+      hinted = sentence;
+      continue;
+    }
+    if (match) {
       const value = clauseContaining(sentence, match[1] || match[3] || 'design');
       return requirement('design_expectations', 'Design expectations', 'confirmed', value, sentence);
     }
+    hinted = sentence;
   }
-  if (/\b(design|colour|color|look and feel|visual style)\b/i.test(text)) {
-    return unclear('design_expectations', 'Design expectations', 'Design was mentioned, but no specific expectation was stated.');
+  if (hinted) {
+    return unclear('design_expectations', 'Design expectations', 'Design wording is present, but it is not a firm decision.', hinted);
+  }
+  const vagueDesign = text.match(VAGUE_DESIGN_WORD);
+  if (vagueDesign && !DESIGN.test(text)) {
+    return unclear('design_expectations', 'Design expectations', 'This wording is too vague to confirm a visual direction.', vagueDesign[1] ?? vagueDesign[0]);
   }
   return absent('design_expectations', 'Design expectations', 'No design expectations were stated.');
 }
@@ -234,49 +347,110 @@ function extractTechnical(text: string): Requirement {
 }
 
 function extractDeliverables(text: string): Requirement {
-  const pattern = /\b(source code|documentation|handover|hand over|deliverables?|exports?\s+as\s+[a-z0-9]+)\b/i;
+  const specific = /\b(source code|documentation|handover|hand over|exports?\s+as\s+[a-z0-9]+)\b/i;
+  let bare: string | null = null;
   for (const sentence of sentences(text)) {
-    const match = sentence.match(pattern);
+    const match = sentence.match(specific);
     if (match && !isNegated(sentence, match[0]) && !isHedged(sentence)) {
       return requirement('deliverables', 'Deliverables', 'confirmed', match[0], sentence);
     }
+    if (/\bdeliverables?\b/i.test(sentence) && !isNegated(sentence, 'deliverable') && !isHedged(sentence)) bare = sentence;
+  }
+  if (bare) {
+    return unclear('deliverables', 'Deliverables', 'Deliverables were mentioned, but the outputs were not named.', bare);
   }
   return absent('deliverables', 'Deliverables', 'Expected handover items were not stated.');
 }
 
 function extractConstraints(text: string): Requirement {
-  const pattern = /\b(must|cannot|can't|must not|offline|gdpr|hipaa|compliance)\b|\bonly\s+\w+\s+should\b/i;
+  const pattern = /\b(must not|mustn't|cannot|can't|may not|gdpr|hipaa|compliance)\b|\bonly\s+\w+\s+should\b|\bmust\b[^.]{0,40}\b(offline|gdpr|hipaa|compliant|compliance)\b|\boffline\b/i;
   for (const sentence of sentences(text)) {
     const match = sentence.match(pattern);
-    if (match && !isHedged(sentence) && !/\bno\b[^.]{0,12}\bmust\b/i.test(sentence)) {
+    if (match && !isHedged(sentence) && !isNegated(sentence, match[0])) {
       return requirement('constraints', 'Constraints', 'confirmed', sentence.replace(/[.]+$/, ''), sentence);
     }
   }
   return absent('constraints', 'Constraints', 'No constraints were stated.');
 }
 
-function extractFeatures(text: string, classification: ProjectClassification): Requirement[] {
+function extractDeclined(text: string): Requirement[] {
+  const found: Requirement[] = [];
+  for (const sentence of sentences(text)) {
+    const match = sentence.match(/\b(?:do not|don't|dont)\s+(?:need|want|require|include)\s+([^.]{3,80})/i);
+    if (!match) continue;
+    const clause = match[0].trim();
+    found.push(requirement(
+      `excluded_${slug(match[1])}`,
+      'Out of scope',
+      'confirmed',
+      clause,
+      sentence,
+      'The client declined this. It is not a feature to build.'
+    ));
+  }
+  return found;
+}
+
+function extractResponsibilities(text: string): Requirement[] {
+  const pattern = /\b(i|we|our team|the client)\b[^.!?\n]{0,80}\b(will provide|can provide|shall provide|will supply|will handle|are responsible|is responsible)\b[^.!?\n]*/i;
+  const items: Requirement[] = [];
+  const seen = new Set<string>();
+  for (const sentence of sentences(text)) {
+    const match = sentence.match(pattern);
+    if (!match || isHedged(sentence)) continue;
+    const clause = match[0].replace(/[.]+$/, '').trim();
+    const key = `responsibility_${slug(clause)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    items.push(requirement(
+      key,
+      'Client responsibility',
+      'confirmed',
+      clause,
+      sentence,
+      'The client assigned this responsibility. It is not a feature to build.'
+    ));
+  }
+  return items;
+}
+
+function collectLibraryFeatures(
+  text: string,
+  classification: ProjectClassification
+): { requested: Requirement[]; excluded: Requirement[] } {
   const knowledge = getKnowledge(classification.knowledgeId);
-  const features: Requirement[] = [];
+  const requested: Requirement[] = [];
+  const excluded: Requirement[] = [];
   for (const feature of knowledge.typicalFeatures) {
     const keywords = [...feature.keywords].sort((a, b) => b.length - a.length);
     let hit: { sentence: string; keyword: string } | null = null;
     for (const sentence of sentences(text)) {
       for (const keyword of keywords) {
-        if (keywordRegex(keyword).test(sentence)) {
-          hit = { sentence, keyword };
-          break;
-        }
+        if (!keywordIsSpecific(keyword) || !mentionsKeyword(sentence, keyword)) continue;
+        hit = { sentence, keyword };
+        break;
       }
       if (hit) break;
     }
     if (!hit) continue;
+    if (isNegated(hit.sentence, hit.keyword)) {
+      excluded.push(requirement(
+        `excluded_${slug(feature.name)}`,
+        'Out of scope',
+        'confirmed',
+        clauseContaining(hit.sentence, hit.keyword),
+        hit.sentence,
+        `The client declined ${feature.name}. This is not a feature to build.`
+      ));
+      continue;
+    }
     const key = `feature_${slug(feature.name)}`;
-    if (isHedged(hit.sentence) || isNegated(hit.sentence, hit.keyword) || WEAK_KEYWORDS.has(hit.keyword.toLowerCase())) {
-      features.push(unclear(
+    if (isHedged(hit.sentence)) {
+      requested.push(unclear(
         key,
         feature.name,
-        `The request mentions "${hit.keyword}" but that is not enough to confirm ${feature.name}.`
+        `“${hit.keyword}” was mentioned only as a possibility, so ${feature.name} is not confirmed.`,
+        hit.sentence
       ));
       continue;
     }
@@ -287,16 +461,16 @@ function extractFeatures(text: string, classification: ProjectClassification): R
       .filter((token) => token.length > 3);
     const haystack = hit.sentence.toLowerCase();
     const fullyNamed = nameTokens.length > 0 && nameTokens.every((token) => haystack.includes(token) || haystack.includes(token.replace(/s$/, '')));
-    features.push(requirement(
+    requested.push(requirement(
       key,
       fullyNamed ? feature.name : clause,
       'confirmed',
       clause,
       hit.sentence,
-      fullyNamed ? '' : `Grouped from the client's words. Not a confirmation of the broader label "${feature.name}".`
+      fullyNamed ? '' : `Taken from the client's words. This does not confirm the broader library label "${feature.name}".`
     ));
   }
-  return features;
+  return { requested, excluded };
 }
 
 function answerIsJust(answer: string, value: string): boolean {
@@ -310,26 +484,37 @@ function answerIsJust(answer: string, value: string): boolean {
 }
 
 function applyBudget(answer: string, fromQuestion: boolean): Requirement | null {
-  if (!fromQuestion && !(/\bbudget\b/i.test(answer) && MONEY.test(answer))) return null;
-  const parsed = extractBudget(answer);
-  if (parsed.status === 'confirmed' && parsed.value && answer.includes(parsed.value)) {
-    return requirement('budget', 'Budget', 'confirmed', parsed.value, answer);
+  const mentionsBudget = /\bbudget\b/i.test(answer);
+  if (!fromQuestion && !mentionsBudget) return null;
+  if (answerIsTentative(answer)) {
+    return unclear('budget', 'Budget', 'The answer discusses budget, but no single amount was committed.', answer);
   }
-  if (fromQuestion) {
-    return unclear('budget', 'Budget', `The client answered “${answer}”, but no amount was stated.`);
+  const distinct = distinctBy(
+    amountsIn(answer).filter((amount) => !isNegated(answer, amount)).map((value) => ({ value, sentence: answer })),
+    (item) => normalAmount(item.value)
+  );
+  if (distinct.length >= 2) {
+    return unclear('budget', 'Budget', 'Two different budgets were stated, so neither is confirmed.', answer);
+  }
+  if (distinct.length === 1) return requirement('budget', 'Budget', 'confirmed', distinct[0].value, answer);
+  if (fromQuestion || mentionsBudget) {
+    return unclear('budget', 'Budget', 'The answer discusses budget, but no single amount was committed.', answer);
   }
   return null;
 }
 
 function applyTimeline(answer: string, fromQuestion: boolean): Requirement | null {
-  const explicit = /\b(launch|deadline|go live|timeline)\b/i.test(answer) && DURATION.test(answer);
+  const value = deliveryValue(answer);
+  const explicit = Boolean(value) && DELIVERY.test(answer);
   if (!fromQuestion && !explicit) return null;
-  const parsed = extractTimeline(answer);
-  if (parsed.status === 'confirmed' && parsed.value && answer.includes(parsed.value)) {
-    return requirement('timeline', 'Timeline', 'confirmed', parsed.value, answer);
+  if (answerIsTentative(answer)) {
+    return unclear('timeline', 'Timeline', 'The answer discusses timing, but no delivery date was committed.', answer);
+  }
+  if (value && !isNegated(answer, value) && (fromQuestion || explicit)) {
+    return requirement('timeline', 'Timeline', 'confirmed', value, answer);
   }
   if (fromQuestion) {
-    return unclear('timeline', 'Timeline', `The client answered “${answer}”, but no date or duration was stated.`);
+    return unclear('timeline', 'Timeline', 'The answer discusses timing, but no delivery date was committed.', answer);
   }
   return null;
 }
@@ -372,24 +557,33 @@ function contradicts(slot: Slot, answer: string): boolean {
   return false;
 }
 
+function hasClearSlotAnswer(answers: QATurn[], slot: Slot): boolean {
+  return answers.some((turn) => slotFor(turn.question) === slot && !answerIsTentative(turn.answer));
+}
+
 function applyAnswers(extraction: RequirementExtraction, answers: QATurn[]): RequirementExtraction {
   const features = [...extraction.features];
   const next: RequirementExtraction = { ...extraction, features };
   for (const turn of answers) {
     const answer = turn.answer.trim();
     const slot = slotFor(turn.question);
+    const tentative = answerIsTentative(answer);
     let consumedValue: string | null = null;
+    let slotUpdated = false;
     if (slot) {
       const updated = applySlot(slot, answer, true);
       const existing = next[fieldKey(slot)];
       if (updated && existing && typeof existing === 'object' && 'status' in existing) {
-        const keepExisting = updated.status !== 'confirmed' && existing.status === 'confirmed' && !contradicts(slot, answer);
+        const keepExisting = existing.status === 'confirmed' && !contradicts(slot, answer) && (tentative || updated.status !== 'confirmed');
         if (!keepExisting) {
-          Object.assign(next, { [fieldKey(slot)]: updated });
-          consumedValue = updated.status === 'confirmed' ? updated.value : answer;
+          Object.assign(next, { [fieldKey(slot)]: tentative
+            ? unclear(existing.key, existing.label, 'The answer is tentative, so it does not replace the earlier value.', answer)
+            : updated });
+          slotUpdated = true;
+          consumedValue = updated.status === 'confirmed' && !tentative ? updated.value : answer;
         }
       }
-    } else {
+    } else if (!tentative) {
       const budget = applyBudget(answer, false);
       if (budget?.status === 'confirmed') {
         next.budget = budget;
@@ -401,17 +595,104 @@ function applyAnswers(extraction: RequirementExtraction, answers: QATurn[]): Req
         if (!(consumedValue && answerIsJust(answer, consumedValue))) consumedValue = null;
       }
     }
+    if (slotUpdated && (tentative || (consumedValue && answerIsJust(answer, consumedValue)))) continue;
     if (consumedValue && answerIsJust(answer, consumedValue)) continue;
-    features.push(requirement(
-      `from_answer_${turn.questionId}`,
-      turn.question,
-      'confirmed',
-      answer,
-      answer,
-      'Explicit answer to this question.'
-    ));
+    features.push(tentative
+      ? unclear(
+        `from_answer_${turn.questionId}`,
+        turn.question,
+        'The answer is tentative, so it is not a confirmed decision.',
+        answer
+      )
+      : requirement(
+        `from_answer_${turn.questionId}`,
+        turn.question,
+        'confirmed',
+        answer,
+        answer,
+        'Explicit answer to this question.'
+      ));
   }
   return next;
+}
+
+function alignBudget(current: Requirement, request: string, answers: QATurn[]): { requirement: Requirement; conflict?: RequirementConflict } {
+  if (hasClearSlotAnswer(answers, 'budget')) return { requirement: current };
+  const distinct = distinctBy(firmBudgets(request), (item) => normalAmount(item.value));
+  if (distinct.length >= 2) {
+    return {
+      requirement: unclear('budget', 'Budget', 'Two different budgets were stated, so neither is confirmed.', distinct[0]?.sentence ?? null),
+      conflict: { field: 'budget', label: 'Budget conflict', statements: distinct.map((item) => `${item.value} — ${item.sentence}`) }
+    };
+  }
+  if (distinct.length === 1) {
+    const one = distinct[0];
+    if (current.status === 'confirmed' && evidenceText(current.evidence) && normalAmount(current.value ?? '') === normalAmount(one.value)) {
+      return { requirement: current };
+    }
+    return { requirement: requirement('budget', 'Budget', 'confirmed', one.value, one.sentence) };
+  }
+  if (current.status === 'confirmed' && evidenceText(current.evidence) && request.includes(evidenceText(current.evidence))) {
+    return { requirement: absent('budget', 'Budget', 'No single budget amount was stated.') };
+  }
+  return { requirement: current };
+}
+
+function alignTimeline(current: Requirement, request: string, answers: QATurn[]): { requirement: Requirement; conflict?: RequirementConflict } {
+  if (hasClearSlotAnswer(answers, 'timeline')) return { requirement: current };
+  const distinct = distinctBy(firmDeadlines(request), (item) => normalWhen(item.value));
+  if (distinct.length >= 2) {
+    return {
+      requirement: unclear('timeline', 'Timeline', 'Two different delivery dates were stated, so neither is confirmed.', distinct[0]?.sentence ?? null),
+      conflict: { field: 'timeline', label: 'Timeline conflict', statements: distinct.map((item) => `${item.value} — ${item.sentence}`) }
+    };
+  }
+  if (distinct.length === 1) {
+    const one = distinct[0];
+    if (current.status === 'confirmed' && evidenceText(current.evidence) && normalWhen(current.value ?? '') === normalWhen(one.value)) {
+      return { requirement: current };
+    }
+    return { requirement: requirement('timeline', 'Timeline', 'confirmed', one.value, one.sentence) };
+  }
+  if (current.status === 'confirmed' && evidenceText(current.evidence) && request.includes(evidenceText(current.evidence))) {
+    return { requirement: absent('timeline', 'Timeline', 'No delivery date was stated.') };
+  }
+  return { requirement: current };
+}
+
+function declineNegatedFeatures(features: Requirement[]): Requirement[] {
+  return features.map((item) => {
+    const evidence = evidenceText(item.evidence);
+    if (item.status !== 'confirmed' || !evidence) return item;
+    if (item.key.startsWith('excluded_') || item.key.startsWith('responsibility_')) return item;
+    const probe = item.value || item.label;
+    if (!probe || (!isNegated(evidence, probe) && !isNegated(evidence, item.label))) return item;
+    return {
+      ...item,
+      status: 'unclear',
+      value: null,
+      note: 'The client declined this, so it is not a feature to build.'
+    };
+  });
+}
+
+/** Request text wins over a model or a first-match guess when figures conflict or a duration is not a deadline. */
+export function reconcileExtraction(
+  extraction: RequirementExtraction,
+  request: string,
+  answers: QATurn[] = []
+): RequirementExtraction {
+  const current = latestAnswers(answers);
+  const budget = alignBudget(extraction.budget, request, current);
+  const timeline = alignTimeline(extraction.timeline, request, current);
+  const conflicts = [budget.conflict, timeline.conflict].filter((item): item is RequirementConflict => Boolean(item));
+  return requirementExtractionSchema.parse({
+    ...extraction,
+    budget: budget.requirement,
+    timeline: timeline.requirement,
+    features: declineNegatedFeatures(extraction.features),
+    conflicts
+  });
 }
 
 /**
@@ -426,7 +707,7 @@ export function verifyEvidence(
   const current = latestAnswers(answers);
   const check = (item: Requirement): Requirement => {
     if (item.status !== 'confirmed') return item;
-    const evidence = item.evidence?.trim() ?? '';
+    const evidence = evidenceText(item.evidence).trim();
     if (!evidence) return downgrade(item, 'Confirmed requirement had no evidence quote.');
 
     if (item.key.startsWith('from_answer_')) {
@@ -450,11 +731,13 @@ export function verifyEvidence(
       return downgrade(item, 'Could not verify evidence in the client request or answers.');
     }
     const fullAnswer = answerHits.some((turn) => turn.answer.trim() === evidence);
-    if (!fullAnswer && evidence.length < 12 && !MONEY.test(evidence) && !DURATION.test(evidence)) {
+    const coversValue = Boolean(item.value && (item.value.toLowerCase().includes(evidence.toLowerCase()) || evidence.toLowerCase().includes(item.value.toLowerCase())));
+    const quotedInSource = request.includes(evidence) || current.some((turn) => turn.answer.includes(evidence));
+    if (!fullAnswer && evidence.length < 12 && !coversValue && !quotedInSource && !MONEY.test(evidence) && !DURATION.test(evidence)) {
       return downgrade(item, 'Evidence is too fragmentary to confirm this requirement.');
     }
     if (!valueConsistent(item.value, evidence)) {
-      return downgrade(item, 'Extracted value is not supported by the evidence quote.');
+      return { ...item, status: 'unclear', value: null, note: 'The quotation does not support the extracted detail.' };
     }
 
     const topic = FIELD_TOPIC[item.key];
@@ -476,7 +759,7 @@ export function verifyEvidence(
     return item;
   };
 
-  return requirementExtractionSchema.parse({
+  return finalizeEvidence(requirementExtractionSchema.parse({
     ...extraction,
     objective: check(extraction.objective),
     targetAudience: check(extraction.targetAudience),
@@ -487,7 +770,7 @@ export function verifyEvidence(
     timeline: check(extraction.timeline),
     constraints: check(extraction.constraints),
     features: extraction.features.map(check)
-  });
+  }), request, current);
 }
 
 function mockExtract(
@@ -496,12 +779,14 @@ function mockExtract(
   answers: QATurn[]
 ): RequirementExtraction {
   const audience = extractAudience(request);
+  const library = collectLibraryFeatures(request, classification);
+  const features = [...library.requested, ...library.excluded, ...extractDeclined(request), ...extractResponsibilities(request)];
   const extraction = requirementExtractionSchema.parse({
     objective: extractObjective(request),
     targetAudience: audience
       ? requirement('target_audience', 'Target audience', 'confirmed', audience.value, audience.evidence)
       : absent('target_audience', 'Target audience', 'No target audience was stated.'),
-    features: extractFeatures(request, classification),
+    features,
     deliverables: extractDeliverables(request),
     designExpectations: extractDesign(request),
     technicalPreferences: extractTechnical(request),
@@ -512,19 +797,86 @@ function mockExtract(
   return applyAnswers(extraction, latestAnswers(answers));
 }
 
+function addOpenGaps(
+  extraction: RequirementExtraction,
+  request: string,
+  classification: ProjectClassification
+): RequirementExtraction {
+  const features = [...extraction.features];
+  const mentionsPages = /\b\d+\s+pages?\b|\bpages?\b/i.test(request);
+  if (['website', 'landing-page', 'portfolio'].includes(classification.category) && !mentionsPages && !features.some((item) => item.key === 'feature_page_count')) {
+    features.push(absent('feature_page_count', 'Number of pages', 'The request does not say how many pages are needed.'));
+  }
+  const mentionsResponsibility = /\b(will provide|can provide|shall provide|are responsible|is responsible)\b/i.test(request);
+  if (!mentionsResponsibility && !features.some((item) => item.key.startsWith('responsibility'))) {
+    features.push(absent('responsibility_content', 'Content responsibility', 'The request does not say who provides content, images, or approvals.'));
+  }
+  return { ...extraction, features };
+}
+
 export async function extractRequirements(
   request: string,
   classification: ProjectClassification,
   answers: QATurn[] = []
 ): Promise<RequirementExtraction> {
   const current = latestAnswers(answers);
-  if (env.mockMode) return verifyEvidence(mockExtract(request, classification, current), request, current);
-
-  const raw = await generateJSON<unknown>(
-    systemPrompt('extract'),
-    `Client request:\n"""${request}"""\n\nClassification:\n${JSON.stringify(classification)}\n\nQuestion-and-answer history:\n${JSON.stringify(current)}\n\nReturn the extraction JSON. Use an answer as evidence only for the requirement that answer is about.`
+  const extracted = env.mockMode
+    ? verifyEvidence(mockExtract(request, classification, current), request, current)
+    : verifyEvidence(parseModelOutput(requirementExtractionSchema, await generateJSON<unknown>(
+      systemPrompt('extract'),
+      `Client request:\n"""${request}"""\n\nClassification:\n${JSON.stringify(classification)}\n\nQuestion-and-answer history:\n${JSON.stringify(current)}\n\nReturn the extraction JSON. Confirm a feature only when the client stated it. A negated request is not a feature to build. A duration is a timeline only when it commits to a delivery date. If two budgets or two delivery dates disagree, use status "unclear" and quote both statements. Use an answer as evidence only for the requirement that answer is about.`
+    ), 'extraction'), request, current);
+  const reconciled = addOpenGaps(reconcileExtraction(extracted, request, current), request, classification);
+  const contradictions = detectContradictions(request, current).map((item) => ({
+    ...item,
+    resolution: current.some((turn) => turn.question.trim().toLowerCase() === item.question.trim().toLowerCase())
+      ? 'resolved' as const
+      : item.resolution
+  }));
+  const objectiveQuote = evidenceText(reconciled.objective.evidence);
+  const coversConflict = contradictions.some((item) =>
+    item.certainty === 'definite'
+    && item.resolution === 'unresolved'
+    && objectiveQuote.toLowerCase().includes(item.firstQuotation.toLowerCase())
+    && objectiveQuote.toLowerCase().includes(item.secondQuotation.toLowerCase())
   );
-  return verifyEvidence(parseModelOutput(requirementExtractionSchema, raw, 'extraction'), request, current);
+  const noun = objectiveQuote.match(/\b(website|web site|application|app|dashboard|platform|portal|store|shop)\b/i);
+  const objective = coversConflict && reconciled.objective.status === 'confirmed'
+    ? (noun
+      ? requirement(
+        'objective',
+        'Project objective',
+        'confirmed',
+        `${noun[1].toLowerCase() === 'web site' ? 'Website' : `${noun[1][0].toUpperCase()}${noun[1].slice(1).toLowerCase()}`} is required`,
+        noun[1]
+      )
+      : { ...reconciled.objective, status: 'unclear' as const, value: null, note: 'The objective sentence contains a contradiction, so it is not a settled decision.' })
+    : reconciled.objective;
+  const openConstraints = contradictions.some((item) => item.resolution === 'unresolved' && item.certainty === 'definite' && item.category === 'Constraints');
+  const guarded = openConstraints && reconciled.constraints.status === 'confirmed'
+    ? {
+        ...reconciled,
+        objective,
+        constraints: {
+          ...reconciled.constraints,
+          status: 'unclear' as const,
+          value: null,
+          note: 'These constraints disagree, so neither is a settled decision.'
+        }
+      }
+    : { ...reconciled, objective };
+  const conflicts = contradictions
+    .filter((item) => item.certainty === 'definite' && (item.category === 'Budget' || item.category === 'Deadline'))
+    .map((item) => ({
+      field: item.category === 'Budget' ? 'budget' as const : 'timeline' as const,
+      label: item.description,
+      statements: [item.firstQuotation, item.secondQuotation]
+    }));
+  return finalizeEvidence({
+    ...guarded,
+    conflicts: conflicts.length > 0 ? conflicts : guarded.conflicts,
+    contradictions
+  }, request, current);
 }
 
 export function allRequirements(extraction: RequirementExtraction): Requirement[] {

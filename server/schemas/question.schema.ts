@@ -8,7 +8,8 @@ export const questionSchema = z.object({
   category: z.string(),
   text: z.string(),
   priority: prioritySchema,
-  reason: z.string()
+  reason: z.string(),
+  relatedId: z.string().nullable().default(null)
 });
 export type Question = z.infer<typeof questionSchema>;
 

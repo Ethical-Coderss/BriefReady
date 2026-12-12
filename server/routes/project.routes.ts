@@ -1,19 +1,33 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { generateBrief } from '../services/briefGenerator';
+import { assembleDraft, reviewProject } from '../services/reviewOrchestrator';
+import { reviewResponseSchema } from '../schemas/review.schema';
 import { extractRequirements } from '../services/requirementExtractor';
 import { generateFollowUps } from '../services/followUpGenerator';
 import { generateQuestions } from '../services/questionGenerator';
 import { classifyProject } from '../services/projectClassifier';
 import type { ProjectSession, QATurn } from '../schemas/project.schema';
 import type { Question } from '../schemas/question.schema';
+import { env } from '../config/env';
 import { asyncHandler, ValidationError } from '../utils/errorHandler';
 import { readProcessingNotice } from '../utils/processingNotice';
-import { createSession, getSession, saveSession } from '../utils/sessionStore';
+import {
+  awaitSessionWriteGate,
+  createSession,
+  currentRevision,
+  deleteSession,
+  getSession,
+  saveSession,
+  withSessionLock
+} from '../utils/sessionStore';
 
 export const projectRoutes = Router();
 
 function parseBody<T>(schema: z.ZodType<T>, value: unknown): T {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw new ValidationError('Request body must be a JSON object.');
+  }
   const result = schema.safeParse(value);
   if (!result.success) {
     const details = result.error.issues
@@ -34,9 +48,27 @@ function remember(session: ProjectSession, questions: Question[]): Question[] {
 const sessionIdSchema = z.string().trim().min(1).max(80);
 const questionIdSchema = z.string().trim().min(1).max(200);
 
-function metaFor(value: object): { notice: string } | undefined {
-  const notice = readProcessingNotice(value);
-  return notice ? { notice } : undefined;
+function responseMeta(value?: object): { mode: 'mock' | 'live'; source: 'deterministic' | 'model' | 'library-fallback'; notice?: string } {
+  const notice = value ? readProcessingNotice(value) : undefined;
+  const source = notice ? 'library-fallback' : env.mockMode ? 'deterministic' : 'model';
+  return {
+    mode: env.mockMode ? 'mock' : 'live',
+    source,
+    ...(notice ? { notice } : {})
+  };
+}
+
+async function mutateSession<T>(
+  sessionId: string,
+  work: (session: ProjectSession) => Promise<T>
+): Promise<{ saved: ProjectSession; value: T }> {
+  return withSessionLock(sessionId, async () => {
+    const session = getSession(sessionId);
+    const revision = currentRevision(sessionId);
+    const value = await work(session);
+    await awaitSessionWriteGate(sessionId);
+    return { saved: saveSession(session, revision), value };
+  });
 }
 
 async function recordAnswer(
@@ -72,6 +104,21 @@ async function recordAnswer(
   return { turn, replaced, removedQuestionIds };
 }
 
+function reviewPack(session: ProjectSession) {
+  if (!session.classification || !session.requirements) return null;
+  const assembled = assembleDraft(session.originalRequest, session.classification, session.requirements);
+  return {
+    originalRequest: session.originalRequest,
+    draft: assembled.draft,
+    checklist: assembled.checklist,
+    suggestions: assembled.suggestions,
+    confirmed: assembled.confirmed,
+    unclear: assembled.unclear,
+    missing: assembled.missing,
+    contradictions: assembled.contradictions
+  };
+}
+
 const analyseSchema = z.object({
   request: z.string().trim().min(10, 'please describe the project in at least 10 characters').max(20_000),
   sessionId: sessionIdSchema.optional()
@@ -85,18 +132,22 @@ projectRoutes.post(
     const requirements = await extractRequirements(request, classification);
 
     const session = sessionId
-      ? saveSession({
-          ...getSession(sessionId),
-          originalRequest: request,
-          classification,
-          requirements,
-          askedQuestions: [],
-          answers: [],
-          brief: null
-        })
+      ? (await mutateSession(sessionId, async (existing) => {
+          existing.originalRequest = request;
+          existing.classification = classification;
+          existing.requirements = requirements;
+          existing.askedQuestions = [];
+          existing.answers = [];
+          existing.brief = null;
+        })).saved
       : createSession(request, classification, requirements);
 
-    res.json({ sessionId: session.id, classification, requirements });
+    res.json({
+      sessionId: session.id,
+      classification,
+      requirements,
+      meta: responseMeta()
+    });
   })
 );
 
@@ -109,23 +160,23 @@ projectRoutes.post(
   '/questions',
   asyncHandler(async (req, res) => {
     const { sessionId, limit } = parseBody(questionsSchema, req.body);
-    const session = getSession(sessionId);
-    if (!session.classification || !session.requirements) {
-      throw new ValidationError('Session has no analysis. Call /analyse first.');
-    }
-    const questions = await generateQuestions({
-      request: session.originalRequest,
-      classification: session.classification,
-      requirements: session.requirements,
-      answers: session.answers,
-      askedIds: session.askedQuestions.map((question) => question.id),
-      askedTexts: session.askedQuestions.map((question) => question.text),
-      limit
+    const { value: questions } = await mutateSession(sessionId, async (session) => {
+      if (!session.classification || !session.requirements) {
+        throw new ValidationError('Session has no analysis. Call /analyse first.');
+      }
+      const generated = await generateQuestions({
+        request: session.originalRequest,
+        classification: session.classification,
+        requirements: session.requirements,
+        answers: session.answers,
+        askedIds: session.askedQuestions.map((question) => question.id),
+        askedTexts: session.askedQuestions.map((question) => question.text),
+        limit
+      });
+      remember(session, generated);
+      return generated;
     });
-    remember(session, questions);
-    saveSession(session);
-    const meta = metaFor(questions);
-    res.json({ sessionId, questions, ...(meta ? { meta } : {}) });
+    res.json({ sessionId, questions, meta: responseMeta(questions) });
   })
 );
 
@@ -139,16 +190,17 @@ projectRoutes.post(
   '/answer',
   asyncHandler(async (req, res) => {
     const { sessionId, questionId, answer } = parseBody(answerSchema, req.body);
-    const session = getSession(sessionId);
-    const recorded = await recordAnswer(session, questionId, answer);
-    saveSession(session);
+    const { saved, value: recorded } = await mutateSession(sessionId, async (session) => recordAnswer(session, questionId, answer));
+    const pack = reviewPack(saved);
     res.json({
       sessionId,
       answer: recorded.turn,
       replaced: recorded.replaced,
       removedQuestionIds: recorded.removedQuestionIds,
-      requirements: session.requirements,
-      answeredQuestionIds: [...new Set(session.answers.map((item) => item.questionId))]
+      requirements: saved.requirements,
+      answeredQuestionIds: [...new Set(saved.answers.map((item) => item.questionId))],
+      ...(pack ?? {}),
+      meta: responseMeta()
     });
   })
 );
@@ -167,14 +219,13 @@ projectRoutes.post(
   '/follow-up',
   asyncHandler(async (req, res) => {
     const { sessionId, questionId, answer } = parseBody(followUpSchema, req.body);
-    const session = getSession(sessionId);
-    if (questionId && answer) await recordAnswer(session, questionId, answer);
-
-    const questions = await generateFollowUps(session);
-    remember(session, questions);
-    saveSession(session);
-    const meta = metaFor(questions);
-    res.json({ sessionId, questions, requirements: session.requirements, ...(meta ? { meta } : {}) });
+    const { saved, value: questions } = await mutateSession(sessionId, async (session) => {
+      if (questionId && answer) await recordAnswer(session, questionId, answer);
+      const generated = await generateFollowUps(session);
+      remember(session, generated);
+      return generated;
+    });
+    res.json({ sessionId, questions, requirements: saved.requirements, meta: responseMeta(questions) });
   })
 );
 
@@ -184,11 +235,63 @@ projectRoutes.post(
   '/brief',
   asyncHandler(async (req, res) => {
     const { sessionId } = parseBody(briefSchema, req.body);
-    const session = getSession(sessionId);
-    const brief = await generateBrief(session);
-    session.brief = brief;
-    saveSession(session);
-    const meta = metaFor(brief);
-    res.json({ sessionId, brief, ...(meta ? { meta } : {}) });
+    const { saved, value: brief } = await mutateSession(sessionId, async (session) => {
+      const generated = await generateBrief(session);
+      session.brief = generated;
+      return generated;
+    });
+    const draftPack = reviewPack(saved);
+    res.json({
+      sessionId,
+      brief,
+      ...(draftPack ? { draft: draftPack.draft, checklist: draftPack.checklist, suggestions: draftPack.suggestions } : {}),
+      meta: responseMeta(brief)
+    });
+  })
+);
+
+const reviewSchema = z.object({
+  request: z.string().trim().min(10, 'please describe the project in at least 10 characters').max(20_000),
+  sessionId: sessionIdSchema.optional()
+});
+
+projectRoutes.post(
+  '/review',
+  asyncHandler(async (req, res) => {
+    const { request, sessionId } = parseBody(reviewSchema, req.body);
+    const review = await reviewProject(request);
+    const session = sessionId
+      ? (await mutateSession(sessionId, async (existing) => {
+          existing.originalRequest = request;
+          existing.classification = review.classification;
+          existing.requirements = review.requirements;
+          existing.askedQuestions = review.questions;
+          existing.answers = [];
+          existing.brief = null;
+        })).saved
+      : createSession(request, review.classification, review.requirements);
+
+    if (!sessionId) {
+      await mutateSession(session.id, async (existing) => {
+        existing.askedQuestions = review.questions;
+      });
+    }
+
+    const body = reviewResponseSchema.parse({
+      ...review,
+      sessionId: session.id
+    });
+    res.json(body);
+  })
+);
+
+const resetSchema = z.object({ sessionId: sessionIdSchema });
+
+projectRoutes.post(
+  '/reset',
+  asyncHandler(async (req, res) => {
+    const { sessionId } = parseBody(resetSchema, req.body);
+    const existed = await withSessionLock(sessionId, async () => deleteSession(sessionId));
+    res.json({ cleared: true, existed, meta: responseMeta() });
   })
 );

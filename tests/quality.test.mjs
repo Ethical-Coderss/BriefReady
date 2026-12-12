@@ -29,6 +29,11 @@ function confirmed(extraction) {
   return allRequirements(extraction).filter((item) => item.status === 'confirmed');
 }
 
+function quote(evidence) {
+  if (!evidence) return '';
+  return typeof evidence === 'string' ? evidence : evidence.quotation ?? '';
+}
+
 test('mock extraction confirms stated facts and refuses keyword guesses', async () => {
   const classification = await classifyProject(ecommerce.request);
   const extraction = await extractRequirements(ecommerce.request, classification);
@@ -36,13 +41,13 @@ test('mock extraction confirms stated facts and refuses keyword guesses', async 
   const budget = extraction.budget;
   assert.equal(budget.status, 'confirmed');
   assert.match(budget.value, /\$8000/);
-  assert.ok(ecommerce.request.includes(budget.evidence));
-  assert.ok(budget.evidence.includes(budget.value));
+  assert.ok(ecommerce.request.includes(quote(budget.evidence)));
+  assert.ok(quote(budget.evidence).includes(budget.value));
 
   const timeline = extraction.timeline;
   assert.equal(timeline.status, 'confirmed');
   assert.match(timeline.value, /8 weeks/);
-  assert.ok(timeline.evidence.includes(timeline.value));
+  assert.ok(quote(timeline.evidence).includes(timeline.value));
 
   assert.equal(extraction.targetAudience.status, 'confirmed');
   assert.match(extraction.targetAudience.value, /Customers/);
@@ -52,7 +57,7 @@ test('mock extraction confirms stated facts and refuses keyword guesses', async 
   assert.match(extraction.designExpectations.value, /modern/i);
   assert.equal(extraction.technicalPreferences.status, 'missing');
   assert.ok(extraction.features.some((item) => item.label === 'Product catalogue' && item.status === 'confirmed'));
-  assert.ok(extraction.features.filter((item) => item.status === 'confirmed').every((item) => item.evidence.includes(item.value)));
+  assert.ok(extraction.features.filter((item) => item.status === 'confirmed').every((item) => quote(item.evidence).includes(item.value)));
 
   const brandOnly = 'Build an ecommerce website for a small fashion brand with a shopping cart. Budget is $1000 and launch in 2 weeks.';
   const brandClass = await classifyProject(brandOnly);
@@ -71,7 +76,7 @@ test('mock extraction confirms stated facts and refuses keyword guesses', async 
 test('evidence from the wrong fact or the wrong answer is downgraded', async () => {
   const classification = await classifyProject(ecommerce.request);
   const extraction = await extractRequirements(ecommerce.request, classification);
-  const design = extraction.designExpectations.evidence;
+  const design = quote(extraction.designExpectations.evidence);
   const tampered = verifyEvidence({
     ...extraction,
     budget: {
@@ -119,7 +124,9 @@ test('evidence from the wrong fact or the wrong answer is downgraded', async () 
     answer: 'navy'
   }]);
   assert.equal(direct.designExpectations.status, 'confirmed');
-  assert.equal(direct.designExpectations.evidence, 'navy');
+  assert.equal(quote(direct.designExpectations.evidence), 'navy');
+  assert.equal(direct.designExpectations.evidence.sourceType, 'answer');
+  assert.equal(direct.designExpectations.evidence.quotation, direct.designExpectations.evidence && 'navy');
 });
 
 test('the latest answer replaces the previous one for extraction, follow-ups and the brief', async () => {
@@ -131,7 +138,7 @@ test('the latest answer replaces the previous one for extraction, follow-ups and
     { questionId, question, answer: 'No, guest checkout only.' }
   ];
   const extraction = await extractRequirements(ecommerce.request, classification, answers);
-  const rendered = allRequirements(extraction).map((item) => `${item.value ?? ''} ${item.evidence ?? ''} ${item.note}`).join('\n');
+  const rendered = allRequirements(extraction).map((item) => `${item.value ?? ''} ${quote(item.evidence)} ${item.note}`).join('\n');
   assert.match(rendered, /guest checkout only/);
   assert.doesNotMatch(rendered, /Yes, we need authentication/);
 

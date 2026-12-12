@@ -12,25 +12,17 @@ function readMode(): Mode {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
-function shouldAsk() {
-  try {
-    return localStorage.getItem('br-setup') !== '1';
-  } catch {
-    return true;
-  }
-}
-
 export function systemThemeNote() {
   const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
   return dark
-    ? 'Your system is in dark mode, so this screen opened in dark. Pick a colour, then continue. You can change this later in Settings.'
-    : 'Your system is in light mode, so this screen opened in light. Pick a colour, then continue. You can change this later in Settings.';
+    ? 'Your system is using dark mode. This choice is saved on this device.'
+    : 'Your system is using light mode. This choice is saved on this device.';
 }
 
 export function useTheme() {
   const [accent, setAccent] = useState<Accent>(readAccent);
   const [mode, setMode] = useState<Mode>(readMode);
-  const [askOpen, setAskOpen] = useState(shouldAsk);
+  const [askOpen, setAskOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   function chooseAccent(next: Accent) {

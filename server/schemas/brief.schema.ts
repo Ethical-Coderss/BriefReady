@@ -11,6 +11,9 @@ export const briefSchema = z.object({
   acceptanceCriteria: z.array(z.string()).default([]),
   remainingQuestions: z.array(z.string()).default([]),
   risks: z.array(z.string()).default([]),
-  suggestions: z.array(z.string()).default([])
+  suggestions: z.array(z.string()).default([]),
+  conflicts: z.array(z.string()).default([]),
+  contradictions: z.array(z.string()).default([]),
+  vagueWording: z.array(z.string()).default([])
 });
 export type ProjectBrief = z.infer<typeof briefSchema>;

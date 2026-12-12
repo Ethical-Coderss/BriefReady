@@ -134,7 +134,7 @@ export async function generateJSON<T>(system: string, user: string, options: Gen
       data = JSON.parse(raw) as GeminiResponse;
     } catch {
       lastProblem = `non-JSON response (HTTP ${response.status})`;
-      console.error('[briefready] gemini invalid response:', response.status, redact(raw));
+      console.error('[briefready] gemini invalid response: HTTP', response.status, 'bytes', raw.length);
       if (attempt < retries && response.status >= 500) continue;
       throw new GeminiRequestError('Gemini returned an invalid response.', response.status);
     }
@@ -148,7 +148,7 @@ export async function generateJSON<T>(system: string, user: string, options: Gen
       if (response.status === 429 || /quota|rate.limit|resource.exhausted/i.test(message)) {
         throw new QuotaExceededError('Gemini free-tier quota or rate limit reached. Wait and retry, or check your usage in Google AI Studio.');
       }
-      if (response.status >= 500) {
+      if (response.status === 408 || response.status >= 500) {
         lastProblem = message;
         console.error('[briefready] gemini server error:', redact(message));
         if (attempt < retries) continue;
@@ -177,7 +177,7 @@ export async function generateJSON<T>(system: string, user: string, options: Gen
       return JSON.parse(stripCodeFences(text)) as T;
     } catch {
       lastProblem = 'model did not return valid JSON';
-      console.error('[briefready] gemini malformed json:', redact(text));
+      console.error('[briefready] gemini malformed json: bytes', text.length);
       if (attempt < retries) continue;
       throw new GeminiRequestError('Gemini did not return valid JSON after retries.');
     }

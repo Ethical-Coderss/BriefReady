@@ -405,6 +405,8 @@ button:active:not(:disabled), .btn:active:not(:disabled) {
 }
 .brief-overview .field-label, .brief-overview .req-note { color: color-mix(in oklab, var(--color-paper) 75%, transparent); }
 .evidence, .req-detail { color: var(--color-ink-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.contradiction-list { display: flex; flex-direction: column; gap: var(--space-sm); margin: var(--space-md) 0; }
+.contradiction { padding: var(--space-sm); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-control); }
 .requirements-list { display: grid; }
 .req-row {
   display: flex;

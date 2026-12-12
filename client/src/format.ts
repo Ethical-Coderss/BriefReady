@@ -52,8 +52,20 @@ export function sectionText(heading: string, items?: string[]) {
   return `${heading.toUpperCase()}\n${numbered(items)}`;
 }
 
+export function evidenceQuote(evidence?: Requirement['evidence'] | string | null): string {
+  if (!evidence) return '';
+  return typeof evidence === 'string' ? evidence : evidence.quotation ?? '';
+}
+
+export function evidenceSource(evidence?: Requirement['evidence'] | string | null): string {
+  if (!evidence || typeof evidence === 'string') return evidence ? 'original request' : '';
+  return evidence.sourceType === 'answer' ? 'client answer' : 'original request';
+}
+
 export function requirementText(label: string, requirement?: Requirement) {
-  return `${label}: ${requirement?.value || 'Not stated yet'}`;
+  const value = requirement?.value || 'Not stated yet';
+  const quote = evidenceQuote(requirement?.evidence);
+  return quote ? `${label}: ${value} (evidence: "${quote}")` : `${label}: ${value}`;
 }
 
 export function requirementRows(requirements: Requirements) {

@@ -1,4 +1,5 @@
 import type { Priority } from '../schemas/question.schema';
+import { mentionsKeyword } from '../utils/text';
 import type { ProjectCategory } from '../schemas/project.schema';
 import aiMl from './ai-ml.json';
 import businessSoftware from './business-software.json';
@@ -73,7 +74,7 @@ export function scoreKnowledge(request: string): Array<{ doc: KnowledgeDoc; scor
   return docs
     .filter((doc) => doc.id !== 'custom-project')
     .map((doc) => {
-      const signals = doc.keywords.filter((keyword) => text.includes(keyword.toLowerCase()));
+      const signals = doc.keywords.filter((keyword) => mentionsKeyword(text, keyword));
       // "website" appears in many requests; specialised matches should win ties.
       const score = signals.length * (doc.id === 'website' ? 0.5 : 1);
       return { doc, score, signals };
