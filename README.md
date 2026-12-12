@@ -30,17 +30,17 @@ It does not replace a contract review, and it does not sign the client up for an
 
 Taken from the local mock server on 12 December 2026.
 
-![Empty workspace: request on the left, brief placeholder on the right](docs/screenshots/briefready-start.png)
+![Empty workspace: request on the left, brief placeholder on the right](docs/screenshots/phase4-after-start.png)
 
-![Vague request generated into an editable brief. “modern” and “quickly” stay unconfirmed](docs/screenshots/briefready-vague.png)
+![Vague request generated into an editable brief. “modern” and “quickly” stay unconfirmed](docs/screenshots/phase4-after-vague.png)
 
-![Offline versus live-internet contradiction, with both quotations and a critical question](docs/screenshots/briefready-contradiction.png)
+![Offline versus live-internet contradiction, with both quotations and a critical question](docs/screenshots/phase4-after-contradiction.png)
 
-![Phone width: the request stacks above the brief. No horizontal overflow at 390px](docs/screenshots/briefready-mobile.png)
+![Phone width: the request stacks above the findings. Measured scroll width matched 390px](docs/screenshots/phase4-after-mobile.png)
 
 ## Core workflow
 
-1. Paste the client message, or choose **Try an example**.
+1. Paste the client message, or choose **Vague request**, **Detailed request**, or **Contradiction**.
 2. Choose **Generate brief**. The button stays disabled until the review returns. The pane says “Writing the draft”.
 3. Read confirmed, unclear, and missing findings. Select a quotation to highlight those words in the original request when the offsets match.
 4. Read contradictions when the detector finds a pair. An unresolved definite conflict is not written as a settled fact.

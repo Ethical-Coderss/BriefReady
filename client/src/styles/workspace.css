@@ -44,8 +44,10 @@
   gap: var(--space-sm);
 }
 .desk-panel + .desk-panel { border-left: var(--rule-hair) solid var(--color-rule); }
+.desk-source, .desk-output { overflow: auto; max-height: calc(100vh - 4.5rem); }
 .panel-title h2, .review h2, .review h3 { font-size: var(--text-lg); }
 .panel-title p, .privacy, .question-reason, .phrase-why, .stale-note { color: var(--color-ink-2); font-size: var(--text-sm); }
+.request-box.is-locked { min-height: 8rem; }
 .request-box, .editor-field textarea, .question-list textarea {
   width: 100%;
   min-height: 16rem;
@@ -75,8 +77,9 @@ mark {
   color: var(--color-ink);
   padding: 0 0.1em;
 }
-.desk-output { overflow: auto; max-height: calc(100vh - 4.5rem); }
-.empty-output { margin-top: var(--space-xl); }
+.example-row { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.source-note { font-size: var(--text-sm); color: var(--color-ink-2); }
+.empty-output { margin-top: var(--space-xl); max-width: 38rem; }
 .live-region:empty { display: none; }
 .status-row { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
 .status-link {
@@ -117,7 +120,9 @@ mark {
 .finding.is-selected { border-color: var(--color-accent); }
 .finding-copy { display: flex; flex-direction: column; gap: var(--space-2xs); min-width: 0; }
 .finding-quote, .check-evidence { color: var(--color-ink-2); font-size: var(--text-sm); }
-.check-list li, .question-list li, .conflict {
+.conflict { border-left: 3px solid var(--color-error); }
+.ambiguity { border-left: 3px solid var(--color-warning); padding-left: var(--space-sm); }
+.check-list li, .question-list li, .conflict, .ambiguity {
   padding: var(--space-sm);
   border: var(--rule-hair) solid var(--color-rule);
   border-radius: var(--radius-control);
@@ -144,7 +149,6 @@ mark {
 .review .status-chip,
 .review .priority,
 .provenance {
-  color: var(--color-ink);
   border: var(--rule-hair) solid var(--color-rule);
 }
 .provenance {
@@ -187,7 +191,7 @@ mark {
 @media (max-width: 64rem) {
   .desk-grid { grid-template-columns: minmax(0, 1fr); }
   .desk-panel + .desk-panel { border-left: 0; border-top: var(--rule-hair) solid var(--color-rule); }
-  .desk-output { max-height: none; }
+  .desk-source, .desk-output { max-height: none; }
   .request-box { min-height: 12rem; }
 }
 @media (max-width: 40rem) {

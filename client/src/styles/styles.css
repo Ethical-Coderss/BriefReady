@@ -428,6 +428,7 @@ button:active:not(:disabled), .btn:active:not(:disabled) {
 .status-unclear, .priority-important { background: color-mix(in oklab, var(--color-warning) 18%, var(--color-paper-2)); color: var(--color-warning); }
 .priority-critical { background: color-mix(in oklab, var(--color-error) 16%, var(--color-paper-2)); color: var(--color-error); }
 .status-missing, .priority-optional { background: var(--color-paper-3); color: var(--color-muted); }
+.status-conflict { background: color-mix(in oklab, var(--color-error) 16%, var(--color-paper-2)); color: var(--color-error); }
 .mini-toolbar { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin: var(--space-sm) 0; }
 
 .filter-bar { margin-bottom: var(--space-md); }

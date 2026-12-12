@@ -6,6 +6,20 @@ export const DEFAULT_CLOSING = 'Thank you! Looking forward to your response.';
 export const PLACEHOLDER =
   'We need an online store for a clothing shop in Surat, with sizes and colours, a cart, UPI payments and customer accounts. Budget is around ₹6,00,000 and we want to launch in 8 weeks.';
 
+export const DEMO_REQUESTS = [
+  { id: 'vague', label: 'Vague request', request: 'Build a modern website quickly.' },
+  {
+    id: 'detailed',
+    label: 'Detailed request',
+    request: 'Build an ecommerce website for a small fashion brand. Customers need a product catalogue with size variants, a shopping cart, online payments through Stripe and user accounts so they can track orders. We want a modern mobile-friendly design. The budget is around $8000 and we need to launch in 8 weeks. Handover includes source code.'
+  },
+  {
+    id: 'conflict',
+    label: 'Contradiction',
+    request: 'We need the application to work entirely offline, but every action must require a live internet connection.'
+  }
+] as const;
+
 export const SAMPLES = [
   {
     label: 'E-commerce website',

@@ -1,11 +1,10 @@
-import { useEffect, useId, useRef, useState, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { highlightSource } from '../../server/services/evidence';
 import { BriefEditor, copyQuestionList } from './editor';
-import { SAMPLES } from './format';
+import { DEMO_REQUESTS } from './format';
 import { useProject } from './project';
 import type { Evidence, Question, Requirement } from './types';
 import { useUi } from './ui';
-
-const EXAMPLE = SAMPLES[0].request;
 
 function privacyNote(status: string): string {
   if (status.startsWith('Gemini')) {
@@ -23,18 +22,9 @@ function quoteOf(evidence?: Evidence | string | null) {
   return typeof evidence === 'string' ? evidence : evidence.quotation || '';
 }
 
-function requestSpan(text: string, evidence?: Evidence | string | null) {
-  if (!evidence || typeof evidence === 'string' || evidence.sourceType === 'answer') return null;
-  const quote = evidence.quotation || '';
-  if (!quote) return null;
-  const start = evidence.start ?? -1;
-  const end = evidence.end ?? -1;
-  const offsetsMatch = start >= 0 && end > start && end <= text.length && text.slice(start, end) === quote;
-  const found = offsetsMatch ? start : text.indexOf(quote);
-  if (!offsetsMatch && (start >= 0 || found < 0)) return null;
-  if (found < 0) return null;
-  const matchEnd = found + quote.length;
-  return { before: text.slice(0, found), match: quote, after: text.slice(matchEnd), start: found, end: matchEnd };
+function sourceLabel(evidence?: Evidence | string | null) {
+  if (!evidence || typeof evidence === 'string') return '';
+  return evidence.sourceType === 'answer' ? 'Client answer' : 'Original request';
 }
 
 function byPriority(questions: Question[]) {
@@ -77,8 +67,8 @@ export function Workspace() {
     markRef.current?.scrollIntoView({ block: 'nearest' });
     const box = requestRef.current;
     if (!box || !selected) return;
-    const located = requestSpan(box.value, selected.evidence);
-    if (!located) return;
+    const located = highlightSource(box.value, selected.evidence);
+    if (!located || located.kind !== 'request') return;
     box.setSelectionRange(located.start, located.end);
     box.focus();
   }, [selected]);
@@ -95,7 +85,7 @@ export function Workspace() {
   }, [project.busy.analyse, project.error]);
 
   const generated = Boolean(project.document);
-  const span = selected ? requestSpan(project.lockedRequest || project.request, selected.evidence) : null;
+  const span = selected ? highlightSource(project.lockedRequest || project.request, selected.evidence) : null;
   const questions = byPriority(project.questions);
   const expired = /expired|analyse the project again/i.test(project.error);
 
@@ -106,24 +96,30 @@ export function Workspace() {
 
   return (
     <div className="desk-grid">
-        <section className="desk-panel" aria-labelledby="request-heading">
+        <section className="desk-panel desk-source" aria-labelledby="request-heading">
           <div className="panel-title">
             <h2 id="request-heading">Client request</h2>
-            <p>{project.lockedRequest ? 'This request was analysed and stays unchanged for this review.' : 'Paste the message. The brief stays beside it.'}</p>
+            <p>{project.lockedRequest ? 'This request stays visible while you edit the brief.' : 'Paste one client message, then generate the brief.'}</p>
           </div>
           <label className="visually-hidden" htmlFor={requestId}>Client project request</label>
           <textarea
             ref={requestRef}
             id={requestId}
-            className="request-box"
+            className={project.lockedRequest ? 'request-box is-locked' : 'request-box'}
             value={project.lockedRequest ?? project.request}
             maxLength={20000}
             readOnly={Boolean(project.lockedRequest)}
             placeholder="Describe what the client asked for."
             onChange={(event) => project.setRequest(event.target.value)}
           />
+          <div className="example-row" aria-label="Sample requests">
+            {DEMO_REQUESTS.map((sample) => (
+              <button key={sample.id} className="btn btn-secondary btn-sm" type="button" onClick={() => void project.tryExample(sample.request)}>
+                {sample.label}
+              </button>
+            ))}
+          </div>
           <div className="request-actions">
-            <button className="btn btn-secondary" type="button" onClick={() => void project.tryExample(EXAMPLE)}>Try an example</button>
             <button
               id="generate-brief"
               className="btn btn-primary"
@@ -138,13 +134,15 @@ export function Workspace() {
             ) : null}
           </div>
           <p className="privacy">{privacyNote(project.engineStatus)}</p>
-          {span ? (
+          {span?.kind === 'request' ? (
             <div className="phrase-read" tabIndex={-1}>
               <p className="phrase-why">
                 <StatusIcon kind={selected?.status === 'confirmed' ? 'confirmed' : 'unclear'} />
                 <span>
+                  {sourceLabel(selected?.evidence)}
+                  {'. '}
                   {selected?.key?.startsWith('conflict-')
-                    ? `${selected.note || 'This phrase conflicts with another statement.'} Original wording: “${span.match}”.`
+                    ? `${selected.note || 'This phrase conflicts with another statement.'} “${span.match}”.`
                     : selected?.status === 'confirmed'
                       ? `Confirmed because the client wrote “${span.match}”.`
                       : `Unclear because the client wrote “${span.match}”, and that wording does not settle the decision.`}
@@ -156,13 +154,21 @@ export function Workspace() {
                 {span.after}
               </p>
             </div>
+          ) : span?.kind === 'answer' ? (
+            <div className="phrase-read">
+              <p className="source-note">Client answer. This quotation is not in the original request, so the request is not highlighted.</p>
+              <p className="phrase-text"><mark>{span.match}</mark></p>
+            </div>
           ) : selected ? (
             <p className="phrase-why">This finding has no verified phrase in the current request, so nothing is highlighted.</p>
           ) : null}
+          {project.document ? (
+            <SourceColumn project={project} questions={questions} selected={selected} choose={choose} copyText={copyText} />
+          ) : null}
         </section>
         <section className="desk-panel desk-output" aria-labelledby="output-heading">
-          <h2 id="output-heading" className="visually-hidden">Generated review</h2>
-          <div className="live-region" role="status" aria-live="polite">{progress}</div>
+          <h2 id="output-heading" className="visually-hidden">Project brief</h2>
+          <div className="live-region" role="status" aria-live="polite">{progress}{project.savingId ? ' Saving the answer and updating the brief.' : ''}</div>
           {project.error ? (
             <div className="banner" role="alert">
               <p>{expired ? 'This session expired. Your request is still here. Generate the brief again.' : project.error}</p>
@@ -178,16 +184,20 @@ export function Workspace() {
           {!project.busy.analyse && !generated && !project.error ? (
             <div className="empty-output">
               <h2>The brief will appear here</h2>
-              <p>Paste a request, or try the example, then generate the brief. You can edit and copy it without answering questions first.</p>
+              <p>Paste a request, try a sample, then generate the brief. You can edit and copy it without answering questions first.</p>
             </div>
           ) : null}
           {project.document ? (
-            <Review
+            <BriefEditor
+              document={project.document}
+              checklist={project.checklist}
+              conflicts={project.conflicts}
               headingRef={briefHeading}
-              project={project}
-              questions={questions}
-              selected={selected}
-              choose={choose}
+              onDocument={project.updateDocument}
+              onChecklist={project.updateChecklist}
+              onAccept={project.acceptConflict}
+              onAcceptAll={project.acceptAllConflicts}
+              onKeep={project.keepConflicts}
               copyText={copyText}
             />
           ) : null}
@@ -196,15 +206,13 @@ export function Workspace() {
   );
 }
 
-function Review({
-  headingRef,
+function SourceColumn({
   project,
   questions,
   selected,
   choose,
   copyText
 }: {
-  headingRef: RefObject<HTMLHeadingElement | null>;
   project: ReturnType<typeof useProject>;
   questions: Question[];
   selected: Requirement | null;
@@ -234,21 +242,6 @@ function Review({
         ) : null}
       </div>
 
-      {project.document ? (
-        <BriefEditor
-          document={project.document}
-          checklist={project.checklist}
-          conflicts={project.conflicts}
-          headingRef={headingRef}
-          onDocument={project.updateDocument}
-          onChecklist={project.updateChecklist}
-          onAccept={project.acceptConflict}
-          onAcceptAll={project.acceptAllConflicts}
-          onKeep={project.keepConflicts}
-          copyText={copyText}
-        />
-      ) : null}
-
       <FindingGroup id="findings-confirmed" title="Confirmed requirements" kind="confirmed" items={project.confirmedFindings} selected={selected} choose={choose} />
       <FindingGroup id="findings-unclear" title="Unclear requirements" kind="unclear" items={project.unclearFindings} selected={selected} choose={choose} />
       <FindingGroup id="findings-missing" title="Missing decisions" kind="missing" items={project.missingFindings} selected={selected} choose={choose} />
@@ -257,7 +250,7 @@ function Review({
         <section id="ambiguities" className="review-block" aria-labelledby="ambiguities-heading">
           <h3 id="ambiguities-heading">Ambiguous wording</h3>
           {project.ambiguities.map((item) => (
-            <article className="conflict" key={item.id}>
+            <article className="ambiguity" key={item.id}>
               <p className="conflict-label"><StatusIcon kind="unclear" /> {item.label}</p>
               <p>{item.reason}</p>
               <p>
@@ -286,7 +279,7 @@ function Review({
           <h3 id="contradictions-heading">Contradictions</h3>
           {project.contradictions.map((item) => (
             <article className="conflict" key={item.id}>
-              <p className="conflict-label"><StatusIcon kind="conflict" /> {item.certainty === 'definite' ? 'Definite conflict' : 'Possible tension'} · {item.severity || 'medium'} severity · {item.resolution || 'unresolved'}</p>
+              <p className="conflict-label"><StatusIcon kind="conflict" /> <span className="status-chip status-conflict">{item.certainty === 'definite' ? 'Definite conflict' : 'Possible tension'}</span> <span className="status-chip status-conflict">{item.severity || 'medium'} severity</span> <span className="status-chip status-missing">{item.resolution || 'unresolved'}</span></p>
               <p>{item.description}</p>
               <p>
                 <button
@@ -327,7 +320,7 @@ function Review({
 
       <section className="review-block" aria-labelledby="questions-heading">
         <div className="editor-head">
-          <h3 id="questions-heading">Questions for the client</h3>
+          <h3 id="questions-heading">Questions, optional</h3>
           <button
             className="btn btn-secondary btn-sm"
             type="button"
@@ -337,7 +330,7 @@ function Review({
             Copy all questions
           </button>
         </div>
-        {questions.length === 0 ? <p>No open questions.</p> : (
+        {questions.length === 0 ? <p>No open questions. The brief is ready to edit and copy.</p> : (
           <ol className="question-list">
             {questions.map((question) => (
               <li key={question.id}>
@@ -429,7 +422,7 @@ function FindingGroup({
                   <span className="finding-copy">
                     <strong>{item.label || 'Finding'}</strong>
                     <span>{item.value || item.note || 'Not stated'}</span>
-                    {quote ? <span className="finding-quote">Evidence: “{quote}”</span> : <span>No quotation</span>}
+                    {quote ? <span className="finding-quote">{sourceLabel(item.evidence)}: “{quote}”</span> : <span>No quotation</span>}
                   </span>
                 </button>
               </li>

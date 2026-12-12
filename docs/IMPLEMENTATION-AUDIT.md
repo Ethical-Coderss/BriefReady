@@ -2,6 +2,12 @@
 
 Phase 0 recorded the baseline. Phase 1 changed the backend. Phase 2 added evidence validation, contradiction detection, and priority questions. Phase 3 adds `POST /api/project/review`, which returns a draft brief in one call. Later phases replaced the six-screen shell with the two-panel workspace. Where an older section disagrees with a later phase, the later phase is the current behavior. The API contract is [API.md](API.md). The three Round 1 improvements are explained in [THREE-IMPROVEMENTS.md](THREE-IMPROVEMENTS.md).
 
+## Phase 4 (12 December 2026)
+
+Phase 3 checkpoint: `8721593f85b5b9353e0e83d5d217f91e59f15bf5`. This pass did not change the review API, the evidence rules, or the question selector. The workspace now keeps the request, findings, ambiguities, contradictions, and questions on the left, and the editable brief on the right. A user-typed title is labelled as the user’s own label. The stored title stays `To be confirmed` until that edit. `highlightSource` refuses an offset that does not match the quotation and does not paint an answer quotation onto the request.
+
+`npm test` after the UI pass: server TypeScript passed, Vite production build passed, **49 tests passed, 0 failed**. The previous 48 still pass. `tests/ux.test.mjs` adds the highlight cases. `npx tsc -p client/tsconfig.json --noEmit` passed. The UX notes and screenshots are in [UX-REVIEW.md](UX-REVIEW.md).
+
 ## Phase 3 (12 December 2026)
 
 Phase 2 checkpoint: `e7960a06de2617373a5b8d7fde77a93dc26887df`, committed locally and not pushed. `POST /api/project/review` was already the unified pipeline. This pass did not add a second endpoint.

@@ -145,9 +145,14 @@ export function BriefEditor({
   return (
     <form className="brief-editor" onSubmit={(event) => event.preventDefault()}>
       <div className="editor-head">
-        <h2 id="brief-heading" tabIndex={-1} ref={headingRef}>Editable brief</h2>
+        <h2 id="brief-heading" tabIndex={-1} ref={headingRef}>Project brief</h2>
         <button className="btn btn-primary btn-sm" type="button" onClick={() => void copyText(copyBrief(document), 'brief')}>Copy brief</button>
       </div>
+      <p className="working-title">
+        {document.title.provenance === 'user' && document.title.text !== 'To be confirmed'
+          ? `Working title: ${document.title.text}. This is your label, not a name the client confirmed.`
+          : 'Working title: Untitled project. The brief still records the title as to be confirmed.'}
+      </p>
       <p className="hint">Each label says where the line came from. Editing a line marks it as your change, not as something the client wrote. Unresolved lines stay “To be confirmed”.</p>
       {conflicts.length > 0 ? (
         <div className="banner" role="region" aria-label="Edits that differ from the latest answer">
@@ -201,7 +206,7 @@ export function BriefEditor({
           <h3 id="checklist-heading">Deliverables checklist</h3>
           <button className="btn btn-secondary btn-sm" type="button" onClick={() => void copyText(copyChecklist(checklist), 'checklist')}>Copy checklist</button>
         </div>
-        <p className="hint">Check an item when you have reviewed that part of the scope. A check does not mean the work is finished, and it does not change whether the client confirmed it.</p>
+        <p className="hint">Three separate marks: whether the client confirmed the deliverable, whether you have reviewed that scope, and whether the work is finished. A check is only the review. It does not mean the work is complete, and it does not confirm what the client said.</p>
         {checklist.length === 0 ? <p>To be confirmed</p> : (
           <ul className="check-list">
             {checklist.map((item) => (
@@ -213,7 +218,7 @@ export function BriefEditor({
                     onChange={(event) => onChecklist(setChecklistReviewed(checklist, item.id, event.target.checked))}
                   />
                   <span className="visually-hidden">Scope reviewed: {item.description || 'deliverable'}</span>
-                  <span>Scope reviewed</span>
+                  <span>{item.reviewed ? 'Scope reviewed' : 'Not reviewed yet'}</span>
                 </label>
                 <label className="visually-hidden" htmlFor={`${item.id}-text`}>Deliverable description</label>
                 <textarea
@@ -223,8 +228,9 @@ export function BriefEditor({
                   onChange={(event) => onChecklist(editChecklistItem(checklist, item.id, event.target.value))}
                 />
                 <span className={`status-chip status-${item.confirmation === 'confirmed' ? 'confirmed' : 'unclear'}`}>
-                  {item.confirmation === 'confirmed' ? 'Confirmed' : 'Needs confirmation'}
+                  {item.confirmation === 'confirmed' ? 'Client confirmed' : 'Not confirmed by the client'}
                 </span>
+                <span className="status-chip status-missing">Work not marked complete</span>
                 <Provenance item={item} />
                 <button className="btn btn-ghost btn-xs" type="button" onClick={() => onChecklist(removeChecklistItem(checklist, item.id))}>Remove</button>
               </li>

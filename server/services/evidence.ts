@@ -18,6 +18,40 @@ export function evidenceText(evidence: Requirement['evidence'] | string | null |
   return evidence.quotation ?? '';
 }
 
+export type SourceHighlight =
+  | { kind: 'request'; before: string; match: string; after: string; start: number; end: number }
+  | { kind: 'answer'; match: string };
+
+/**
+ * Locate a validated quotation for the workspace.
+ * Offsets win when they slice the exact quote. A supplied offset that does not match is rejected.
+ * Answer evidence is not painted onto the original request.
+ */
+export function highlightSource(
+  text: string,
+  evidence?: { sourceType?: 'request' | 'answer'; quotation?: string; start?: number | null; end?: number | null } | string | null
+): SourceHighlight | null {
+  if (!evidence || typeof evidence === 'string') return null;
+  const quote = evidence.quotation || '';
+  if (!quote) return null;
+  if (evidence.sourceType === 'answer') return { kind: 'answer', match: quote };
+  const start = evidence.start ?? -1;
+  const end = evidence.end ?? -1;
+  const offsetsMatch = start >= 0 && end > start && end <= text.length && text.slice(start, end) === quote;
+  if (!offsetsMatch && start >= 0) return null;
+  const found = offsetsMatch ? start : text.indexOf(quote);
+  if (found < 0) return null;
+  const matchEnd = found + quote.length;
+  return {
+    kind: 'request',
+    before: text.slice(0, found),
+    match: quote,
+    after: text.slice(matchEnd),
+    start: found,
+    end: matchEnd
+  };
+}
+
 /** Find a verbatim quotation and the offsets of that exact slice. */
 export function locateQuotation(source: string, quotation: string): LocatedQuote | null {
   const needle = quotation.trim();
