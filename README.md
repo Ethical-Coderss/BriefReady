@@ -42,22 +42,20 @@ The implementation and verification limitations are recorded in [docs/UX-REVIEW.
 
 ## Core workflow
 
-1. Paste the client message, or choose **Vague request**, **Detailed request**, or **Contradiction**.
-2. Choose **Generate brief**. The button stays disabled until the review returns. The pane says “Writing the draft”.
-3. Read confirmed, unclear, and missing findings. Select a quotation to highlight those words in the original request when the offsets match.
-4. Read contradictions when the detector finds a pair. An unresolved definite conflict is not written as a settled fact.
-5. Edit the brief. A manual edit is labelled “Your edit”, not “Client request”.
-6. Review the deliverables checklist. A check means the scope line was reviewed. It does not mean the work is finished, and it does not confirm the requirement.
-7. Copy the brief, a section, the checklist, or the questions.
-8. Optionally answer a question. The answer can update that field. Unrelated edits are kept.
+1. Paste the client message in the left pane (or choose a sample request: **E-commerce**, **Food delivery**, **School system**, **AI chatbot**, **Portfolio**, or **Analytics**), and optionally record internal notes in **Private scratchpad** (never sent to the AI or client).
+2. Click **Analyse project** to classify the request, extract confirmed/unclear/missing requirements with evidence quotes, and generate prioritised discovery questions.
+3. Inspect **Understanding** to review classification confidence, objective, and requirement statuses, or copy individual items and status groups.
+4. Open **Questions** to search/filter questions and save client answers to the active session, then use **Follow-ups** to generate targeted follow-up questions.
+5. Open **Client Message** to customise the greeting/closing or edit the client-facing message directly before copying (use **Reset to generated** to revert manual edits).
+6. Open **Final Brief** and click **Generate final brief** to compile the overview, confirmed/unclear/missing requirements, deliverables, and risks, then edit or copy the brief.
 
-**New review** clears the generated brief and keeps the request text. **Reset** asks you to type `reset`, then deletes the server session and the on-screen project.
+**Reset** asks you to type `reset`, then deletes the server session and clears the workspace.
 
 ## Technology stack
 
 | Layer | What this repository uses |
 | --- | --- |
-| UI | React 19, built with Vite 8 |
+| UI | Editorial dual-pane workbench (HTML, Tailwind CSS, JavaScript), bundled with Vite 8 |
 | Server | Node.js, Express 4, TypeScript 5 |
 | Validation | Zod 4 for HTTP bodies and model JSON |
 | Model | Google Gemini Generative Language API, default `gemini-3.5-flash-lite`, only when live mode is on |
@@ -71,7 +69,7 @@ The original proposal described Next.js, FastAPI, Pydantic, and Vercel. Those ar
 
 ```mermaid
 flowchart LR
-  Browser["React workspace"] --> Express["Express on one process"]
+  Browser["Dual-pane workbench"] --> Express["Express on one process"]
   Express --> Static["Vite build in dist/public"]
   Express --> Session["In-memory session"]
   Express --> Mock["Mock extractor"]
