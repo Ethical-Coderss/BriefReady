@@ -75,7 +75,7 @@
   background: var(--color-paper-2);
   color: var(--color-ink);
 }
-.request-box { min-height: 13rem; background: #fbf8f3; line-height: 1.65; }
+.request-box { min-height: 13rem; line-height: 1.65; }
 .editor-field textarea, .question-list textarea { min-height: 4.5rem; }
 .request-actions, .editor-head, .question-top, .desk-actions { display: flex; gap: var(--space-xs); align-items: center; }
 .request-actions { flex-wrap: wrap; }

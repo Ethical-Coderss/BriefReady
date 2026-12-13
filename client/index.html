@@ -1,33 +1,401 @@
-<!doctype html>
-<html lang="en" data-theme="green">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="description" content="Paste a client request. BriefReady writes a brief beside it, quoting only what the client said." />
-  <title>BriefReady</title>
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="BriefReady AI Engine — turn vague client requests into structured project requirements.">
+  <title>BriefReady · Editorial Discovery Workbench</title>
+  <link rel="icon" href="data:,">
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <script>
-    (function () {
-      try {
-        var setup = localStorage.getItem('br-setup');
-        var mode = localStorage.getItem('br-mode');
-        var theme = localStorage.getItem('br-theme');
-        if (setup !== '1' || (mode !== 'light' && mode !== 'dark')) {
-          mode = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-        }
-        document.documentElement.dataset.mode = mode;
-        if (theme === 'green' || theme === 'blue' || theme === 'orange') document.documentElement.dataset.theme = theme;
-      } catch (error) {
-        /* Storage can be blocked. The page still opens on the blue theme. */
-      }
-    })();
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'atelier-ground': '#F7F4EF',
+            'atelier-surface': '#FFFDF9',
+            'atelier-surface-alt': '#EFEAE1',
+            'atelier-ink': '#1C1B18',
+            'atelier-muted': '#57534E',
+            'atelier-border': '#DDD6CA',
+            'atelier-primary': '#163A2F',
+            'atelier-primary-hover': '#0F2A22',
+            'atelier-on-primary': '#FAF8F5',
+            'atelier-accent': '#9E3B1B',
+            'atelier-accent-soft': '#FBECE7',
+            'atelier-confirmed-bg': '#E6EFEA',
+            'atelier-confirmed-fg': '#165B3A',
+            'atelier-unclear-bg': '#FEF3C7',
+            'atelier-unclear-fg': '#92400E',
+            'atelier-missing-bg': '#EFEAE1',
+            'atelier-missing-fg': '#57534E',
+            'atelier-error-bg': '#FEE2E2',
+            'atelier-error-fg': '#991B1B',
+          },
+          fontFamily: {
+            'display': ['"Fraunces"', 'Georgia', 'serif'],
+            'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+            'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+            'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+            'mono': ['"JetBrains Mono"', 'monospace'],
+          },
+          fontSize: {
+            'display-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '600' }],
+            'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+            'title-md': ['15px', { lineHeight: '22px', fontWeight: '600' }],
+            'body-md': ['14px', { lineHeight: '21px', fontWeight: '400' }],
+            'body-sm': ['13px', { lineHeight: '19px', fontWeight: '400' }],
+            'label-lg': ['13px', { lineHeight: '18px', fontWeight: '600' }],
+            'label-sm': ['12px', { lineHeight: '16px', fontWeight: '600' }],
+            'mono-sm': ['12px', { lineHeight: '18px', fontWeight: '400' }],
+          },
+          borderRadius: {
+            'sm': '6px',
+            'md': '12px',
+            'lg': '16px',
+            'full': '9999px',
+          },
+        },
+      },
+    };
   </script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="icon" href="/media/mark.svg" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=JetBrains+Mono:wght@400;500&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    dialog.atelier-dialog::backdrop { background: rgba(28, 27, 24, 0.55); }
+  </style>
 </head>
-<body>
-  <div id="root"></div>
-  <script type="module" src="/src/main.tsx"></script>
-</body>
-</html>
+<body class="bg-atelier-ground text-atelier-ink font-body antialiased min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <div id="root" class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Compact Top Bar -->
+    <header class="sticky top-0 z-30 border-b border-atelier-border bg-atelier-surface">
+      <div class="max-w-[1380px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-sm bg-atelier-primary text-atelier-on-primary grid place-items-center" aria-hidden="true">
+            <span class="material-symbols-outlined text-[20px]">auto_awesome_mosaic</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-display text-headline-md text-atelier-ink leading-tight">BriefReady</span>
+            <span class="font-mono text-mono-sm text-atelier-muted">Requirement discovery studio</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5 sm:gap-3">
+          <span id="mode-pill" class="inline-flex items-center gap-2 rounded-sm border border-atelier-confirmed-fg/20 px-2.5 py-1 bg-atelier-confirmed-bg text-atelier-confirmed-fg font-label text-label-sm">
+            <span class="w-2 h-2 rounded-full bg-atelier-confirmed-fg" aria-hidden="true"></span>
+            <span>Engine ready</span>
+          </span>
+          <span id="session-chip" class="hidden sm:inline-block font-mono text-mono-sm text-atelier-muted bg-atelier-surface-alt border border-atelier-border px-2.5 py-1 rounded-sm tabular-nums" hidden></span>
+          <button id="reset-btn" type="button" class="inline-flex items-center gap-1.5 rounded-sm border border-atelier-border bg-atelier-surface px-3 py-1.5 font-label text-label-sm text-atelier-muted hover:text-atelier-error-fg hover:border-atelier-error-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-atelier-primary transition-colors duration-150">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">restart_alt</span>
+            <span>Reset</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Error Banner -->
+    <div class="max-w-[1380px] w-full mx-auto px-4 sm:px-6 pt-4">
+      <div id="error-banner" class="rounded-sm border border-atelier-error-fg bg-atelier-error-bg text-atelier-error-fg px-4 py-2.5 font-body text-body-sm" role="alert" hidden></div>
+    </div>
+
+    <!-- Dual-Pane Workbench -->
+    <main class="flex-1 max-w-[1380px] w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-[410px_minmax(0,1fr)] gap-6 items-start">
+      <!-- LEFT PANE: Persistent Client Request & Private Notes -->
+      <aside class="flex flex-col gap-5 lg:sticky lg:top-[84px]">
+        <!-- Input Card -->
+        <section id="input-card" class="rounded-md border border-atelier-border bg-atelier-surface overflow-hidden flex flex-col">
+          <header class="px-5 py-3.5 border-b border-atelier-border flex items-center justify-between gap-2 bg-atelier-surface-alt">
+            <div>
+              <h1 class="font-display text-headline-md text-atelier-ink">Client request</h1>
+              <p class="font-body text-body-sm text-atelier-muted">Source message for scope extraction</p>
+            </div>
+            <button type="button" class="inline-grid place-items-center w-7 h-7 rounded-sm text-atelier-muted hover:bg-atelier-error-bg hover:text-atelier-error-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-atelier-primary transition-colors duration-150" data-clear-field="request-input" data-clear-label="client message" aria-label="Clear client message" title="Clear client message">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
+            </button>
+          </header>
+
+          <div class="p-5 flex flex-col gap-4">
+            <label class="sr-only" for="request-input">Client project request</label>
+            <textarea id="request-input" rows="7" maxlength="20000" placeholder="Paste the client&#39;s email, chat message, or brief here…" class="w-full min-h-[168px] rounded-sm border border-atelier-border bg-atelier-ground p-3.5 font-body text-body-md text-atelier-ink placeholder:text-atelier-muted focus:border-atelier-primary focus:ring-2 focus:ring-atelier-primary/15 focus:outline-none resize-y"></textarea>
+
+            <div class="flex items-center justify-between font-mono text-mono-sm text-atelier-muted tabular-nums">
+              <span id="char-count">0 characters</span>
+              <span>Min 10 chars</span>
+            </div>
+
+            <div class="flex flex-col gap-2 pt-3 border-t border-atelier-border">
+              <span class="font-label text-label-sm text-atelier-muted">Sample requests</span>
+              <div id="samples" class="flex flex-wrap gap-1.5"></div>
+            </div>
+          </div>
+
+          <footer class="px-5 py-3.5 border-t border-atelier-border bg-atelier-surface-alt flex items-center justify-between gap-3">
+            <span class="font-body text-body-sm text-atelier-muted">Plain text or email threads</span>
+            <button id="analyse-btn" type="button" class="inline-flex items-center gap-2 rounded-sm bg-atelier-primary text-atelier-on-primary px-4 py-2 font-label text-label-lg hover:bg-atelier-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-atelier-primary transition-colors duration-150 disabled:opacity-50">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">bolt</span>
+              <span>Analyse project</span>
+            </button>
+          </footer>
+        </section>
+
+        <!-- Private Notes Card -->
+        <section class="rounded-md border border-atelier-border bg-atelier-surface p-5 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between">
+            <label for="notes-input" class="font-label text-label-lg text-atelier-ink flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[16px] text-atelier-accent" aria-hidden="true">lock</span>
+              <span>Private scratchpad</span>
+            </label>
+            <button type="button" class="inline-grid place-items-center w-6 h-6 rounded-sm text-atelier-muted hover:bg-atelier-error-bg hover:text-atelier-error-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-atelier-primary transition-colors duration-150" data-clear-field="notes-input" data-clear-label="personal notes" aria-label="Clear personal notes" title="Clear personal notes">
+              <span class="material-symbols-outlined text-[15px]" aria-hidden="true">close</span>
+            </button>
+          </div>
+          <textarea id="notes-input" rows="3" placeholder="Internal notes, margin targets, or red flags (never sent to AI or client)…" class="w-full rounded-sm border border-atelier-border bg-atelier-ground p-3 font-body text-body-sm text-atelier-ink placeholder:text-atelier-muted focus:border-atelier-primary focus:ring-2 focus:ring-atelier-primary/15 focus:outline-none"></textarea>
+        </section>
+      </aside>
+
+      <!-- RIGHT PANE: Tabbed Discovery Workbench -->
+      <div class="flex flex-col gap-5 min-w-0">
+        <!-- Segmented Tab Bar -->
+        <nav aria-label="Workbench views" class="rounded-md border border-atelier-border bg-atelier-surface p-1.5 grid grid-cols-2 sm:flex sm:flex-wrap gap-1">
+          <button type="button" data-tab-btn="analysis" class="flex-1 min-w-[120px] inline-flex items-center justify-center gap-2 rounded-sm px-3 py-2 font-label text-label-lg bg-atelier-primary text-atelier-on-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-atelier-primary transition-colors duration-150">
+            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">fact_check</span>
+            <span>Understanding</span>
+          </button>
+          <button type="button" data-tab-btn="questions" class="flex-1 min-w-[120px] inline-flex items-center justify-center gap-2 rounded-sm px-3 py-2 font-label text-label-lg text-atelier-muted hover:bg-atelier-surface-alt hover:text-atelier-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-atelier-primary transition-colors duration-150">
+            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">help_outline</span>
+            <span>Questions</span>
+            <span id="tab-q-badge" class="font-mono text-mono-sm px-1.5 py-0.5 rounded-sm bg-atelier-surface-alt text-atelier-ink tabular-nums">0</span>
+          </button>
+          <button type="button" data-tab-btn="followups" class="flex-1 min-w-[120px] inline-flex items-center justify-center gap-2 rounded-sm px-3 py-2 font-label text-label-lg text-atelier-muted hover:bg-atelier-surface-alt hover:text-atelier-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-atelier-primary transition-colors duration-150">
+            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">forum</span>
+            <span>Follow-ups</span>
+          </button>
+          <button type="button" data-tab-btn="workspace" class="flex-1 min-w-[120px] inline-flex items-center justify-center gap-2 rounded-sm px-3 py-2 font-label text-label-lg text-atelier-muted hover:bg-atelier-surface-alt hover:text-atelier-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-atelier-primary transition-colors duration-150">
+            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">mail</span>
+            <span>Client Message</span>
+          </button>
+          <button type="button" data-tab-btn="brief" class="col-span-2 sm:col-span-1 flex-1 min-w-[120px] inline-flex items-center justify-center gap-2 rounded-sm px-3 py-2 font-label text-label-lg text-atelier-muted hover:bg-atelier-surface-alt hover:text-atelier-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-atelier-primary transition-colors duration-150">
+            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">description</span>
+            <span>Final Brief</span>
+          </button>
+        </nav>
+
+        <!-- TAB 1: UNDERSTANDING -->
+        <section id="analysis-card" data-tab-panel="analysis" class="rounded-md border border-atelier-border bg-atelier-surface overflow-hidden">
+          <header class="px-6 py-4 border-b border-atelier-border flex items-center justify-between gap-4 bg-atelier-surface-alt">
+            <div>
+              <h2 class="font-display text-headline-md text-atelier-ink">Extracted requirements &amp; confidence</h2>
+              <p class="font-body text-body-sm text-atelier-muted">Scope verified directly from the client&#39;s message</p>
+            </div>
+            <span id="summary-copy-slot"></span>
+          </header>
+
+          <div class="p-6">
+            <div id="analysis-empty" class="flex flex-col items-center justify-center text-center py-16 gap-3">
+              <div class="w-12 h-12 rounded-sm bg-atelier-surface-alt border border-atelier-border grid place-items-center text-atelier-primary">
+                <span class="material-symbols-outlined text-[24px]" aria-hidden="true">travel_explore</span>
+              </div>
+              <h3 class="font-display text-headline-md text-atelier-ink">Ready to dissect the brief</h3>
+              <p class="font-body text-body-md text-atelier-muted max-w-md text-pretty">
+                Select a sample on the left or paste a client message, then click Analyse project to extract confirmed facts and missing scope.
+              </p>
+            </div>
+
+            <div id="analysis-content" class="flex flex-col gap-5" hidden>
+              <div class="rounded-sm border border-atelier-border bg-atelier-ground p-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                  <span class="font-label text-label-sm text-atelier-muted uppercase">Detected project type</span>
+                  <h3 id="category-name" class="font-display text-display-lg text-atelier-ink mt-1">—</h3>
+                </div>
+                <div class="w-44 flex flex-col sm:items-end gap-1.5">
+                  <span id="confidence-value" class="font-mono text-headline-md text-atelier-primary font-medium tabular-nums">0%</span>
+                  <div class="w-full h-2 rounded-sm bg-atelier-surface-alt overflow-hidden">
+                    <div id="confidence-fill" class="h-full bg-atelier-primary" style="width: 0%;"></div>
+                  </div>
+                  <span class="font-label text-label-sm text-atelier-muted">Classification confidence</span>
+                </div>
+              </div>
+
+              <p id="category-rationale" class="font-body text-body-md text-atelier-muted text-pretty"></p>
+
+              <div class="rounded-sm border border-atelier-border bg-atelier-accent-soft p-4 flex flex-col gap-1.5">
+                <span class="font-label text-label-sm text-atelier-accent uppercase">Project objective</span>
+                <p id="objective-text" class="font-body text-body-md text-atelier-ink font-medium"></p>
+                <p id="objective-evidence" class="font-mono text-mono-sm text-atelier-muted italic" hidden></p>
+              </div>
+
+              <div class="flex items-center justify-between gap-4 flex-wrap pt-3 border-t border-atelier-border">
+                <span class="font-label text-label-lg text-atelier-ink">Requirement breakdown</span>
+                <div class="flex items-center gap-4 font-label text-label-sm text-atelier-muted">
+                  <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-atelier-confirmed-fg" aria-hidden="true"></span>confirmed</span>
+                  <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-atelier-unclear-fg" aria-hidden="true"></span>unclear</span>
+                  <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-atelier-border" aria-hidden="true"></span>missing</span>
+                </div>
+              </div>
+
+              <div id="requirements-toolbar" class="flex flex-wrap gap-2"></div>
+              <div id="requirements-list" class="divide-y divide-atelier-border"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: DISCOVERY QUESTIONS -->
+        <section id="questions-card" data-tab-panel="questions" class="rounded-md border border-atelier-border bg-atelier-surface overflow-hidden" hidden>
+          <header class="px-6 py-4 border-b border-atelier-border flex items-center justify-between gap-4 bg-atelier-surface-alt">
+            <div>
+              <h2 class="font-display text-headline-md text-atelier-ink">Questions to ask the client</h2>
+              <p class="font-body text-body-sm text-atelier-muted">Prioritized by risk and missing scope</p>
+            </div>
+            <span id="question-count" class="font-mono text-mono-sm text-atelier-muted tabular-nums">0 questions</span>
+          </header>
+
+          <div class="p-6 flex flex-col gap-4">
+            <div class="flex items-center gap-2">
+              <div class="relative flex-1 flex items-center">
+                <span class="material-symbols-outlined text-[18px] text-atelier-muted absolute left-3 pointer-events-none" aria-hidden="true">search</span>
+                <input id="question-search" type="search" placeholder="Filter questions by text or category…" aria-label="Filter questions" class="w-full rounded-sm border border-atelier-border bg-atelier-ground pl-10 pr-4 py-2 font-body text-body-sm text-atelier-ink placeholder:text-atelier-muted focus:border-atelier-primary focus:ring-2 focus:ring-atelier-primary/15 focus:outline-none">
+              </div>
+              <button type="button" class="inline-grid place-items-center w-9 h-9 rounded-sm border border-atelier-border text-atelier-muted hover:bg-atelier-error-bg hover:text-atelier-error-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-atelier-primary transition-colors duration-150" data-clear-field="question-search" data-clear-label="question filter" aria-label="Clear question filter" title="Clear question filter">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
+              </button>
+            </div>
+
+            <div id="questions-empty" class="flex flex-col items-center justify-center text-center py-14 gap-2">
+              <div class="w-11 h-11 rounded-sm bg-atelier-surface-alt border border-atelier-border grid place-items-center text-atelier-primary">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">help_outline</span>
+              </div>
+              <h3 class="font-display text-headline-md text-atelier-ink">No questions generated yet</h3>
+              <p class="font-body text-body-sm text-atelier-muted max-w-md">Run the project analysis first to generate prioritized discovery questions.</p>
+            </div>
+
+            <div id="questions-list" class="rounded-sm border border-atelier-border divide-y divide-atelier-border overflow-hidden" hidden></div>
+          </div>
+        </section>
+
+        <!-- TAB 3: ADAPTIVE FOLLOW-UPS -->
+        <section id="followups-card" data-tab-panel="followups" class="rounded-md border border-atelier-border bg-atelier-surface overflow-hidden" hidden>
+          <header class="px-6 py-4 border-b border-atelier-border flex items-center justify-between gap-4 bg-atelier-surface-alt">
+            <div>
+              <h2 class="font-display text-headline-md text-atelier-ink">Follow-up questions</h2>
+              <p class="font-body text-body-sm text-atelier-muted">Targeted next questions based on client answers</p>
+            </div>
+            <button id="followup-btn" type="button" disabled class="inline-flex items-center gap-1.5 rounded-sm border border-atelier-border bg-atelier-surface px-3.5 py-2 font-label text-label-sm text-atelier-ink hover:border-atelier-primary hover:text-atelier-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-atelier-primary transition-colors duration-150 disabled:opacity-50">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">subdirectory_arrow_right</span>
+              <span>Generate follow-ups</span>
+            </button>
+          </header>
+
+          <div class="p-6">
+            <div id="followups-empty" class="flex flex-col items-center justify-center text-center py-14 gap-2">
+              <div class="w-11 h-11 rounded-sm bg-atelier-surface-alt border border-atelier-border grid place-items-center text-atelier-primary">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">forum</span>
+              </div>
+              <h3 class="font-display text-headline-md text-atelier-ink">Deeper discovery from answers</h3>
+              <p class="font-body text-body-sm text-atelier-muted max-w-md">Record client answers in the Questions tab, then generate targeted follow-ups here.</p>
+            </div>
+            <div id="followups-list" class="rounded-sm border border-atelier-border divide-y divide-atelier-border overflow-hidden" hidden></div>
+          </div>
+        </section>
+
+        <!-- TAB 4: CLIENT MESSAGE COMPOSER -->
+        <section id="workspace-card" data-tab-panel="workspace" class="rounded-md border border-atelier-border bg-atelier-surface overflow-hidden" hidden>
+          <header class="px-6 py-4 border-b border-atelier-border flex items-center justify-between gap-4 bg-atelier-surface-alt">
+            <div>
+              <h2 class="font-display text-headline-md text-atelier-ink">Ready-to-send client message</h2>
+              <p class="font-body text-body-sm text-atelier-muted">Formatted email or chat message with zero internal notes</p>
+            </div>
+            <span id="copy-message-slot"></span>
+          </header>
+
+          <div class="p-6 flex flex-col gap-5">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="flex flex-col gap-1.5">
+                <label for="greeting-input" class="font-label text-label-sm text-atelier-muted">Message greeting</label>
+                <input id="greeting-input" type="text" maxlength="300" placeholder="Hi! Thanks for sharing your project idea." class="w-full rounded-sm border border-atelier-border bg-atelier-ground px-3 py-2 font-body text-body-sm text-atelier-ink placeholder:text-atelier-muted focus:border-atelier-primary focus:ring-2 focus:ring-atelier-primary/15 focus:outline-none">
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <label for="closing-input" class="font-label text-label-sm text-atelier-muted">Message closing</label>
+                <input id="closing-input" type="text" maxlength="300" placeholder="Thank you! Looking forward to your response." class="w-full rounded-sm border border-atelier-border bg-atelier-ground px-3 py-2 font-body text-body-sm text-atelier-ink placeholder:text-atelier-muted focus:border-atelier-primary focus:ring-2 focus:ring-atelier-primary/15 focus:outline-none">
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-2">
+              <div class="flex items-center justify-between gap-2">
+                <label for="message-preview" class="font-label text-label-sm text-atelier-muted">Editable client-facing message</label>
+                <button id="reset-message-btn" type="button" hidden class="font-label text-label-sm text-atelier-accent hover:underline">Reset to generated</button>
+              </div>
+              <textarea id="message-preview" rows="12" class="w-full min-h-[240px] max-h-[420px] p-4 rounded-sm border border-atelier-border bg-atelier-ground font-mono text-mono-sm text-atelier-ink focus:border-atelier-primary focus:ring-2 focus:ring-atelier-primary/15 focus:outline-none resize-y"></textarea>
+              <p class="font-body text-body-sm text-atelier-muted">Edit freely before copying. Only your message is copied — zero internal scores or private notes.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 5: FINAL PROJECT BRIEF -->
+        <section id="brief-card" data-tab-panel="brief" class="rounded-md border border-atelier-border bg-atelier-surface overflow-hidden" hidden>
+          <header class="px-6 py-4 border-b border-atelier-border flex items-center justify-between gap-4 bg-atelier-surface-alt flex-wrap">
+            <div>
+              <h2 class="font-display text-headline-md text-atelier-ink">Final project brief</h2>
+              <p class="font-body text-body-sm text-atelier-muted">Quote-ready summary of confirmed scope, gaps, and risks</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="brief-copy-slot"></span>
+              <button id="brief-edit-btn" type="button" disabled class="inline-flex items-center gap-1.5 rounded-sm border border-atelier-border bg-atelier-surface px-3.5 py-2 font-label text-label-sm text-atelier-ink hover:border-atelier-primary hover:text-atelier-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-atelier-primary transition-colors duration-150 disabled:opacity-50">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">edit</span>
+                <span>Edit brief</span>
+              </button>
+              <button id="brief-btn" type="button" disabled class="inline-flex items-center gap-1.5 rounded-sm bg-atelier-primary text-atelier-on-primary px-4 py-2 font-label text-label-sm hover:bg-atelier-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-atelier-primary transition-colors duration-150 disabled:opacity-50">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">description</span>
+                <span>Generate final brief</span>
+              </button>
+            </div>
+          </header>
+
+          <div class="p-6">
+            <div id="brief-empty" class="flex flex-col items-center justify-center text-center py-14 gap-2">
+              <div class="w-11 h-11 rounded-sm bg-atelier-surface-alt border border-atelier-border grid place-items-center text-atelier-primary">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">assignment</span>
+              </div>
+              <h3 class="font-display text-headline-md text-atelier-ink">Ready to compile the brief</h3>
+              <p class="font-body text-body-sm text-atelier-muted max-w-md">Generate a structured brief with confirmed facts, open questions, deliverables, and risks.</p>
+            </div>
+            <div id="brief-content" class="flex flex-col gap-5" hidden></div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="max-w-[1380px] w-full mx-auto px-4 sm:px-6 py-4 border-t border-atelier-border flex items-center justify-between gap-4 flex-wrap font-mono text-mono-sm text-atelier-muted">
+      <span>BriefReady · Requirement Discovery</span>
+      <span id="footer-mode">Evidence-first discovery · No inferred scope</span>
+    </footer>
+  </div>
+
+  <!-- Toast Region -->
+  <div id="br-toast-region" class="fixed right-5 bottom-5 z-50 flex flex-col gap-2" aria-live="polite" aria-atomic="false"></div>
+
+  <!-- Confirm Dialog -->
+  <dialog id="br-confirm-dialog" class="atelier-dialog rounded-md border border-atelier-border bg-atelier-surface p-0 max-w-md w-[calc(100vw-32px)] shadow-xl" aria-labelledby="br-confirm-title">
+    <form method="dialog" class="p-6 flex flex-col gap-4">
+      <div>
+        <h3 id="br-confirm-title" class="font-display text-headline-md text-atelier-ink">Are you sure?</h3>
+        <p id="br-confirm-message" class="font-body text-body-sm text-atelier-muted mt-1"></p>
+      </div>
+      <div id="br-confirm-typed" class="flex flex-col gap-1.5" hidden>
+        <label for="br-confirm-input" class="font-body text-body-sm text-atelier-muted">Type <strong id="br-confirm-word" class="text-atelier-ink"></strong> to confirm</label>
+        <input id="br-confirm-input" type="text" autocomplete="off" spellcheck="false" class="w-full rounded-sm border border-atelier-border bg-atelier-ground px-3 py-2 font-body text-body-sm text-atelier-ink focus:border-atelier-primary focus:ring-2 focus:ring-atelier-primary/20 focus:outline-none">
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button class="rounded-sm border border-atelier-border bg-atelier-surface text-atelier-ink px-4 py-1.5 font-label text-label-sm hover:bg-atelier-surface-alt" value="cancel" type="submit">Cancel</button>
+        <button id="br-confirm-accept" class="rounded-sm bg-atelier-error-fg text-atelier-on-primary px-4 py-1.5 font-label text-label-sm hover:opacity-90 disabled:opacity-50" value="confirm" type="submit">Confirm</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="/src/stitch-app.js"></script>
+
+
+</body></html>
