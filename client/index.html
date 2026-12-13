@@ -223,7 +223,10 @@
               <p id="category-rationale" class="font-body text-body-md text-atelier-muted text-pretty"></p>
 
               <div class="rounded-sm border border-atelier-border bg-atelier-accent-soft p-4 flex flex-col gap-1.5">
-                <span class="font-label text-label-sm text-atelier-accent uppercase">Project objective</span>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-label text-label-sm text-atelier-accent uppercase">Project objective</span>
+                  <span id="objective-status" class="rounded-sm border px-2 py-0.5 font-label text-label-sm uppercase" hidden></span>
+                </div>
                 <p id="objective-text" class="font-body text-body-md text-atelier-ink font-medium"></p>
                 <p id="objective-evidence" class="font-mono text-mono-sm text-atelier-muted italic" hidden></p>
               </div>

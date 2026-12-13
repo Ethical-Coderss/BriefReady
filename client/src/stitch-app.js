@@ -141,7 +141,20 @@
         $('confidence-value').textContent = `${pct}%`;
         $('confidence-fill').style.width = `${pct}%`;
         $('category-rationale').textContent = c.rationale || '';
+        const badge = {
+          confirmed: 'bg-atelier-confirmed-bg text-atelier-confirmed-fg border-atelier-confirmed-fg/20',
+          unclear: 'bg-atelier-unclear-bg text-atelier-unclear-fg border-atelier-unclear-fg/20',
+          missing: 'bg-atelier-missing-bg text-atelier-missing-fg border-atelier-border'
+        };
+
         const objEv = evidenceText(r.objective?.evidence);
+        const objSt = ['confirmed', 'unclear', 'missing'].includes(r.objective?.status) ? r.objective.status : 'missing';
+        const objBadge = $('objective-status');
+        if (objBadge) {
+          objBadge.className = `rounded-sm border px-2 py-0.5 font-label text-label-sm uppercase ${badge[objSt]}`;
+          objBadge.textContent = objSt;
+          objBadge.hidden = false;
+        }
         $('objective-text').textContent = r.objective?.value || 'Not stated by the client.';
         $('objective-evidence').hidden = !objEv;
         $('objective-evidence').textContent = objEv ? `Evidence: "${objEv}"` : '';
@@ -150,16 +163,12 @@
           ['Target audience', r.targetAudience],
           ...(r.features || []).map((f) => [f.label, f]),
           ['Deliverables', r.deliverables],
+          ['Design expectations', r.designExpectations],
+          ['Technical preferences', r.technicalPreferences],
           ['Budget', r.budget],
           ['Timeline', r.timeline],
           ['Constraints', r.constraints]
         ].filter(([, req]) => req);
-
-        const badge = {
-          confirmed: 'bg-atelier-confirmed-bg text-atelier-confirmed-fg border-atelier-confirmed-fg/20',
-          unclear: 'bg-atelier-unclear-bg text-atelier-unclear-fg border-atelier-unclear-fg/20',
-          missing: 'bg-atelier-missing-bg text-atelier-missing-fg border-atelier-border'
-        };
 
         $('requirements-list').innerHTML = rows.map(([label, req]) => {
           const st = ['confirmed', 'unclear', 'missing'].includes(req.status) ? req.status : 'missing';
