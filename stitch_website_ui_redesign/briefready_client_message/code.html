@@ -1,0 +1,898 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="BriefReady AI Engine — turn vague client requests into structured project requirements.">
+  <title>BriefReady · Client Message</title>
+  <link rel="icon" href="data:,">
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'atelier-ground': '#F7F4EF',
+            'atelier-surface': '#FFFDF9',
+            'atelier-surface-alt': '#EFEAE1',
+            'atelier-ink': '#1C1B18',
+            'atelier-muted': '#57534E',
+            'atelier-border': '#DDD6CA',
+            'atelier-primary': '#163A2F',
+            'atelier-primary-hover': '#0F2A22',
+            'atelier-on-primary': '#FAF8F5',
+            'atelier-accent': '#9E3B1B',
+            'atelier-accent-soft': '#FBECE7',
+            'atelier-confirmed-bg': '#E6EFEA',
+            'atelier-confirmed-fg': '#165B3A',
+            'atelier-unclear-bg': '#FEF3C7',
+            'atelier-unclear-fg': '#92400E',
+            'atelier-missing-bg': '#EFEAE1',
+            'atelier-missing-fg': '#57534E',
+            'atelier-error-bg': '#FEE2E2',
+            'atelier-error-fg': '#991B1B',
+          },
+          fontFamily: {
+            'display': ['"Fraunces"', 'Georgia', 'serif'],
+            'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+            'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+            'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+            'mono': ['"JetBrains Mono"', 'monospace'],
+          },
+          fontSize: {
+            'display-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '600' }],
+            'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+            'title-md': ['15px', { lineHeight: '22px', fontWeight: '600' }],
+            'body-md': ['14px', { lineHeight: '21px', fontWeight: '400' }],
+            'body-sm': ['13px', { lineHeight: '19px', fontWeight: '400' }],
+            'label-lg': ['13px', { lineHeight: '18px', fontWeight: '600' }],
+            'label-sm': ['12px', { lineHeight: '16px', fontWeight: '600' }],
+            'mono-sm': ['12px', { lineHeight: '18px', fontWeight: '400' }],
+          },
+          borderRadius: {
+            'sm': '6px',
+            'md': '12px',
+            'lg': '16px',
+            'full': '9999px',
+          },
+        },
+      },
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=JetBrains+Mono:wght@400;500&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    dialog.atelier-dialog::backdrop { background: rgba(28, 27, 24, 0.55); }
+  </style>
+</head>
+<body class="bg-atelier-ground text-atelier-ink font-body antialiased min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Compact Top Bar -->
+    <header class="sticky top-0 z-30 border-b border-atelier-border bg-atelier-surface">
+      <div class="max-w-[1380px] mx-auto px-6 h-16 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-md bg-atelier-primary text-atelier-on-primary grid place-items-center" aria-hidden="true">
+            <span class="material-symbols-outlined text-[20px]">auto_awesome_mosaic</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-display text-headline-md text-atelier-ink leading-tight">BriefReady</span>
+            <span class="font-mono text-mono-sm text-atelier-muted">Evidence-first requirement studio</span>
+          </div>
+        </div>
+
+        <div class="hidden md:flex items-center gap-6 font-mono text-mono-sm text-atelier-muted">
+          <span><strong class="text-atelier-ink tabular-nums">11</strong> domains</span>
+          <span><strong class="text-atelier-ink tabular-nums">3</strong> priorities</span>
+          <span><strong class="text-atelier-primary tabular-nums">0</strong> guessed facts</span>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <span id="mode-pill" class="inline-flex items-center gap-2 rounded-full px-3 py-1 bg-atelier-confirmed-bg text-atelier-confirmed-fg font-label text-label-sm">
+            <span class="w-2 h-2 rounded-full bg-atelier-confirmed-fg" aria-hidden="true"></span>
+            <span>Engine ready</span>
+          </span>
+          <span id="session-chip" class="font-mono text-mono-sm text-atelier-muted bg-atelier-surface-alt border border-atelier-border px-2.5 py-1 rounded-sm tabular-nums" hidden></span>
+          <button id="reset-btn" type="button" class="inline-flex items-center gap-1.5 rounded-sm border border-atelier-border bg-atelier-surface px-3 py-1.5 font-label text-label-sm text-atelier-muted hover:text-atelier-error-fg hover:border-atelier-error-fg transition-colors">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">restart_alt</span>
+            <span>Reset</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Error Banner -->
+    <div class="max-w-[1380px] w-full mx-auto px-6 pt-4">
+      <div id="error-banner" class="rounded-sm border border-atelier-error-fg bg-atelier-error-bg text-atelier-error-fg px-4 py-2.5 font-body text-body-sm" role="alert" hidden></div>
+    </div>
+
+    <!-- Dual-Pane Workbench -->
+    <main class="flex-1 max-w-[1380px] w-full mx-auto px-6 py-6 grid grid-cols-1 lg:grid-cols-[410px_minmax(0,1fr)] gap-6 items-start">
+      <!-- LEFT PANE: Persistent Client Request & Private Notes -->
+      <aside class="flex flex-col gap-5 lg:sticky lg:top-[84px]">
+        <!-- Input Card -->
+        <section id="input-card" class="rounded-md border border-atelier-border bg-atelier-surface overflow-hidden flex flex-col">
+          <header class="px-5 py-4 border-b border-atelier-border flex items-center justify-between gap-2 bg-atelier-surface-alt">
+            <div>
+              <span class="font-mono text-mono-sm text-atelier-accent uppercase">Step 01</span>
+              <h1 class="font-display text-headline-md text-atelier-ink">Client request</h1>
+            </div>
+            <button type="button" class="inline-grid place-items-center w-7 h-7 rounded-sm text-atelier-muted hover:bg-atelier-error-bg hover:text-atelier-error-fg" data-clear-field="request-input" data-clear-label="client message" aria-label="Clear client message" title="Clear client message">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
+            </button>
+          </header>
+
+          <div class="p-5 flex flex-col gap-4">
+            <label class="sr-only" for="request-input">Client project request</label>
+            <textarea id="request-input" rows="7" maxlength="20000" placeholder="Paste the client&#39;s email, chat message, or brief here…" class="w-full min-h-[168px] rounded-sm border border-atelier-border bg-atelier-ground p-3.5 font-body text-body-md text-atelier-ink placeholder:text-atelier-muted focus:border-atelier-primary focus:ring-2 focus:ring-atelier-primary/15 focus:outline-none resize-y"></textarea>
+
+            <div class="flex items-center justify-between font-mono text-mono-sm text-atelier-muted tabular-nums">
+              <span id="char-count">0 characters</span>
+              <span>Min 10 chars</span>
+            </div>
+
+            <div class="flex flex-col gap-2 pt-2 border-t border-atelier-border">
+              <span class="font-label text-label-sm text-atelier-muted">Try a sample request</span>
+              <div id="samples" class="flex flex-wrap gap-1.5"></div>
+            </div>
+          </div>
+
+          <footer class="px-5 py-3.5 border-t border-atelier-border bg-atelier-surface-alt flex items-center justify-between gap-3">
+            <span class="font-body text-body-sm text-atelier-muted">Always visible while you work</span>
+            <button id="analyse-btn" type="button" class="inline-flex items-center gap-2 rounded-sm bg-atelier-primary text-atelier-on-primary px-4 py-2 font-label text-label-lg hover:bg-atelier-primary-hover transition-colors disabled:opacity-50">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">bolt</span>
+              <span>Analyse project</span>
+            </button>
+          </footer>
+        </section>
+
+        <!-- Private Notes Card (Always accessible on left) -->
+        <section class="rounded-md border border-atelier-border bg-atelier-surface p-5 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between">
+            <label for="notes-input" class="font-label text-label-lg text-atelier-ink flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[16px] text-atelier-accent" aria-hidden="true">lock</span>
+              <span>Private scratchpad</span>
+            </label>
+            <button type="button" class="inline-grid place-items-center w-6 h-6 rounded-sm text-atelier-muted hover:bg-atelier-error-bg hover:text-atelier-error-fg" data-clear-field="notes-input" data-clear-label="personal notes" aria-label="Clear personal notes" title="Clear personal notes">
+              <span class="material-symbols-outlined text-[15px]" aria-hidden="true">close</span>
+            </button>
+          </div>
+          <textarea id="notes-input" rows="3" placeholder="Internal notes, margin targets, or red flags (never sent to AI or client)…" class="w-full rounded-sm border border-atelier-border bg-atelier-ground p-3 font-body text-body-sm text-atelier-ink placeholder:text-atelier-muted focus:border-atelier-primary focus:ring-2 focus:ring-atelier-primary/15 focus:outline-none"></textarea>
+        </section>
+      </aside>
+
+      <!-- RIGHT PANE: Tabbed Discovery Workbench -->
+      <div class="flex flex-col gap-5 min-w-0">
+        <!-- Segmented Tab Bar -->
+        <nav aria-label="Workbench views" class="rounded-md border border-atelier-border bg-atelier-surface p-1.5 flex flex-wrap gap-1">
+          <button type="button" data-tab-btn="analysis" class="flex-1 min-w-[120px] inline-flex items-center justify-center gap-2 rounded-sm px-3 py-2 font-label text-label-lg bg-atelier-primary text-atelier-on-primary transition-colors">
+            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">fact_check</span>
+            <span>Understanding</span>
+          </button>
+          <button type="button" data-tab-btn="questions" class="flex-1 min-w-[120px] inline-flex items-center justify-center gap-2 rounded-sm px-3 py-2 font-label text-label-lg text-atelier-muted hover:bg-atelier-surface-alt hover:text-atelier-ink transition-colors">
+            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">help_outline</span>
+            <span>Questions</span>
+            <span id="tab-q-badge" class="font-mono text-mono-sm px-1.5 py-0.5 rounded-full bg-atelier-surface-alt text-atelier-ink tabular-nums">0</span>
+          </button>
+          <button type="button" data-tab-btn="followups" class="flex-1 min-w-[120px] inline-flex items-center justify-center gap-2 rounded-sm px-3 py-2 font-label text-label-lg text-atelier-muted hover:bg-atelier-surface-alt hover:text-atelier-ink transition-colors">
+            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">forum</span>
+            <span>Follow-ups</span>
+          </button>
+          <button type="button" data-tab-btn="workspace" class="flex-1 min-w-[120px] inline-flex items-center justify-center gap-2 rounded-sm px-3 py-2 font-label text-label-lg text-atelier-muted hover:bg-atelier-surface-alt hover:text-atelier-ink transition-colors">
+            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">mail</span>
+            <span>Client Message</span>
+          </button>
+          <button type="button" data-tab-btn="brief" class="flex-1 min-w-[120px] inline-flex items-center justify-center gap-2 rounded-sm px-3 py-2 font-label text-label-lg text-atelier-muted hover:bg-atelier-surface-alt hover:text-atelier-ink transition-colors">
+            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">description</span>
+            <span>Final Brief</span>
+          </button>
+        </nav>
+
+        <!-- TAB 1: UNDERSTANDING (02 / ANALYSIS) -->
+        <section id="analysis-card" data-tab-panel="analysis" class="rounded-md border border-atelier-border bg-atelier-surface overflow-hidden">
+          <header class="px-6 py-4 border-b border-atelier-border flex items-center justify-between gap-4 bg-atelier-surface-alt">
+            <div>
+              <span class="font-mono text-mono-sm text-atelier-accent uppercase">02 / Understanding</span>
+              <h2 class="font-display text-headline-md text-atelier-ink">Extracted requirements &amp; confidence</h2>
+            </div>
+            <span id="summary-copy-slot"></span>
+          </header>
+
+          <div class="p-6">
+            <div id="analysis-empty" class="flex flex-col items-center justify-center text-center py-16 gap-3">
+              <div class="w-12 h-12 rounded-md bg-atelier-surface-alt border border-atelier-border grid place-items-center text-atelier-primary">
+                <span class="material-symbols-outlined text-[24px]" aria-hidden="true">travel_explore</span>
+              </div>
+              <h3 class="font-display text-headline-md text-atelier-ink">Ready to dissect the brief</h3>
+              <p class="font-body text-body-md text-atelier-muted max-w-md text-pretty">
+                Select a sample on the left or paste a client message, then click Analyse project to extract confirmed facts and missing scope.
+              </p>
+            </div>
+
+            <div id="analysis-content" class="flex flex-col gap-5" hidden>
+              <div class="rounded-sm border border-atelier-border bg-atelier-ground p-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                  <span class="font-label text-label-sm text-atelier-muted uppercase">Detected project type</span>
+                  <h3 id="category-name" class="font-display text-display-lg text-atelier-ink mt-1">—</h3>
+                </div>
+                <div class="w-44 flex flex-col sm:items-end gap-1.5">
+                  <span id="confidence-value" class="font-mono text-headline-md text-atelier-primary font-medium tabular-nums">0%</span>
+                  <div class="w-full h-2 rounded-full bg-atelier-surface-alt overflow-hidden">
+                    <div id="confidence-fill" class="h-full bg-atelier-primary rounded-full" style="width: 0%;"></div>
+                  </div>
+                  <span class="font-label text-label-sm text-atelier-muted">Classification confidence</span>
+                </div>
+              </div>
+
+              <p id="category-rationale" class="font-body text-body-md text-atelier-muted text-pretty"></p>
+
+              <div class="rounded-sm border border-atelier-border bg-atelier-accent-soft p-4 flex flex-col gap-1.5">
+                <span class="font-label text-label-sm text-atelier-accent uppercase">Project objective</span>
+                <p id="objective-text" class="font-body text-body-md text-atelier-ink font-medium"></p>
+                <p id="objective-evidence" class="font-mono text-mono-sm text-atelier-muted italic" hidden></p>
+              </div>
+
+              <div class="flex items-center justify-between gap-4 flex-wrap pt-2 border-t border-atelier-border">
+                <span class="font-label text-label-lg text-atelier-ink">Requirement breakdown</span>
+                <div class="flex items-center gap-4 font-label text-label-sm text-atelier-muted">
+                  <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-atelier-confirmed-fg" aria-hidden="true"></span>confirmed</span>
+                  <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-atelier-unclear-fg" aria-hidden="true"></span>unclear</span>
+                  <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-atelier-border" aria-hidden="true"></span>missing</span>
+                </div>
+              </div>
+
+              <div id="requirements-toolbar" class="flex flex-wrap gap-2"></div>
+              <div id="requirements-list" class="divide-y divide-atelier-border"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: DISCOVERY QUESTIONS (04 / DISCOVERY) -->
+        <section id="questions-card" data-tab-panel="questions" class="rounded-md border border-atelier-border bg-atelier-surface overflow-hidden" hidden>
+          <header class="px-6 py-4 border-b border-atelier-border flex items-center justify-between gap-4 bg-atelier-surface-alt">
+            <div>
+              <span class="font-mono text-mono-sm text-atelier-accent uppercase">04 / Discovery</span>
+              <h2 class="font-display text-headline-md text-atelier-ink">Questions to ask the client</h2>
+            </div>
+            <span id="question-count" class="font-mono text-mono-sm text-atelier-muted tabular-nums">0 questions</span>
+          </header>
+
+          <div class="p-6 flex flex-col gap-4">
+            <div class="flex items-center gap-2">
+              <div class="relative flex-1 flex items-center">
+                <span class="material-symbols-outlined text-[18px] text-atelier-muted absolute left-3 pointer-events-none" aria-hidden="true">search</span>
+                <input id="question-search" type="search" placeholder="Filter questions by text or category…" aria-label="Filter questions" class="w-full rounded-sm border border-atelier-border bg-atelier-ground pl-10 pr-4 py-2 font-body text-body-sm text-atelier-ink placeholder:text-atelier-muted focus:border-atelier-primary focus:ring-2 focus:ring-atelier-primary/15 focus:outline-none">
+              </div>
+              <button type="button" class="inline-grid place-items-center w-9 h-9 rounded-sm border border-atelier-border text-atelier-muted hover:bg-atelier-error-bg hover:text-atelier-error-fg" data-clear-field="question-search" data-clear-label="question filter" aria-label="Clear question filter" title="Clear question filter">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
+              </button>
+            </div>
+
+            <div id="questions-empty" class="flex flex-col items-center justify-center text-center py-14 gap-2">
+              <div class="w-11 h-11 rounded-md bg-atelier-surface-alt border border-atelier-border grid place-items-center text-atelier-primary">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">help_outline</span>
+              </div>
+              <h3 class="font-display text-headline-md text-atelier-ink">No questions generated yet</h3>
+              <p class="font-body text-body-sm text-atelier-muted max-w-md">Run the project analysis first to generate prioritized discovery questions.</p>
+            </div>
+
+            <div id="questions-list" class="flex flex-col gap-4" hidden></div>
+          </div>
+        </section>
+
+        <!-- TAB 3: ADAPTIVE FOLLOW-UPS (05 / ADAPTIVE) -->
+        <section id="followups-card" data-tab-panel="followups" class="rounded-md border border-atelier-border bg-atelier-surface overflow-hidden" hidden>
+          <header class="px-6 py-4 border-b border-atelier-border flex items-center justify-between gap-4 bg-atelier-surface-alt">
+            <div>
+              <span class="font-mono text-mono-sm text-atelier-accent uppercase">05 / Adaptive</span>
+              <h2 class="font-display text-headline-md text-atelier-ink">Follow-up questions</h2>
+            </div>
+            <button id="followup-btn" type="button" disabled class="inline-flex items-center gap-1.5 rounded-sm border border-atelier-border bg-atelier-surface px-3.5 py-2 font-label text-label-sm text-atelier-ink hover:border-atelier-primary hover:text-atelier-primary disabled:opacity-50">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">subdirectory_arrow_right</span>
+              <span>Generate follow-ups</span>
+            </button>
+          </header>
+
+          <div class="p-6">
+            <div id="followups-empty" class="flex flex-col items-center justify-center text-center py-14 gap-2">
+              <div class="w-11 h-11 rounded-md bg-atelier-surface-alt border border-atelier-border grid place-items-center text-atelier-primary">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">forum</span>
+              </div>
+              <h3 class="font-display text-headline-md text-atelier-ink">Deeper discovery from answers</h3>
+              <p class="font-body text-body-sm text-atelier-muted max-w-md">Record client answers in the Questions tab, then generate targeted follow-ups here.</p>
+            </div>
+            <div id="followups-list" class="flex flex-col gap-4" hidden></div>
+          </div>
+        </section>
+
+        <!-- TAB 4: CLIENT MESSAGE COMPOSER (03 / WORKSPACE) -->
+        <section id="workspace-card" data-tab-panel="workspace" class="rounded-md border border-atelier-border bg-atelier-surface overflow-hidden" hidden>
+          <header class="px-6 py-4 border-b border-atelier-border flex items-center justify-between gap-4 bg-atelier-surface-alt">
+            <div>
+              <span class="font-mono text-mono-sm text-atelier-accent uppercase">03 / Client Composer</span>
+              <h2 class="font-display text-headline-md text-atelier-ink">Ready-to-send client message</h2>
+            </div>
+            <span id="copy-message-slot"></span>
+          </header>
+
+          <div class="p-6 flex flex-col gap-5">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="flex flex-col gap-1.5">
+                <label for="greeting-input" class="font-label text-label-sm text-atelier-muted">Message greeting</label>
+                <input id="greeting-input" type="text" maxlength="300" placeholder="Hi! Thanks for sharing your project idea." class="w-full rounded-sm border border-atelier-border bg-atelier-ground px-3 py-2 font-body text-body-sm text-atelier-ink placeholder:text-atelier-muted focus:border-atelier-primary focus:ring-2 focus:ring-atelier-primary/15 focus:outline-none">
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <label for="closing-input" class="font-label text-label-sm text-atelier-muted">Message closing</label>
+                <input id="closing-input" type="text" maxlength="300" placeholder="Thank you! Looking forward to your response." class="w-full rounded-sm border border-atelier-border bg-atelier-ground px-3 py-2 font-body text-body-sm text-atelier-ink placeholder:text-atelier-muted focus:border-atelier-primary focus:ring-2 focus:ring-atelier-primary/15 focus:outline-none">
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-2">
+              <span class="font-label text-label-sm text-atelier-muted">Live client-facing preview</span>
+              <pre id="message-preview" class="m-0 p-4 rounded-sm border border-atelier-border bg-atelier-ground font-mono text-mono-sm text-atelier-ink whitespace-pre-wrap break-words max-h-[320px] overflow-y-auto"></pre>
+              <p class="font-body text-body-sm text-atelier-muted">Only your greeting, grouped questions, and closing are copied — zero internal scores or private notes.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 5: FINAL PROJECT BRIEF (06 / DELIVERABLE) -->
+        <section id="brief-card" data-tab-panel="brief" class="rounded-md border border-atelier-border bg-atelier-surface overflow-hidden" hidden>
+          <header class="px-6 py-4 border-b border-atelier-border flex items-center justify-between gap-4 bg-atelier-surface-alt flex-wrap">
+            <div>
+              <span class="font-mono text-mono-sm text-atelier-accent uppercase">06 / Deliverable</span>
+              <h2 class="font-display text-headline-md text-atelier-ink">Final project brief</h2>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="brief-copy-slot"></span>
+              <button id="brief-btn" type="button" disabled class="inline-flex items-center gap-1.5 rounded-sm bg-atelier-primary text-atelier-on-primary px-4 py-2 font-label text-label-sm hover:bg-atelier-primary-hover disabled:opacity-50">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">description</span>
+                <span>Generate final brief</span>
+              </button>
+            </div>
+          </header>
+
+          <div class="p-6">
+            <div id="brief-empty" class="flex flex-col items-center justify-center text-center py-14 gap-2">
+              <div class="w-11 h-11 rounded-md bg-atelier-surface-alt border border-atelier-border grid place-items-center text-atelier-primary">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">assignment</span>
+              </div>
+              <h3 class="font-display text-headline-md text-atelier-ink">Ready to compile the brief</h3>
+              <p class="font-body text-body-sm text-atelier-muted max-w-md">Generate a structured brief with confirmed facts, open questions, deliverables, and risks.</p>
+            </div>
+            <div id="brief-content" class="flex flex-col gap-5" hidden></div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="max-w-[1380px] w-full mx-auto px-6 py-4 border-t border-atelier-border flex items-center justify-between gap-4 flex-wrap font-mono text-mono-sm text-atelier-muted">
+      <span>BriefReady AI Engine · evidence-first requirement discovery</span>
+      <span id="footer-mode">Editorial workbench · ready for backend or live preview</span>
+    </footer>
+  </div>
+
+  <!-- Toast Region -->
+  <div id="br-toast-region" class="fixed right-5 bottom-5 z-50 flex flex-col gap-2" aria-live="polite" aria-atomic="false"></div>
+
+  <!-- Confirm Dialog -->
+  <dialog id="br-confirm-dialog" class="atelier-dialog rounded-md border border-atelier-border bg-atelier-surface p-0 max-w-md w-[calc(100vw-32px)] shadow-xl" aria-labelledby="br-confirm-title">
+    <form method="dialog" class="p-6 flex flex-col gap-4">
+      <div>
+        <h3 id="br-confirm-title" class="font-display text-headline-md text-atelier-ink">Are you sure?</h3>
+        <p id="br-confirm-message" class="font-body text-body-sm text-atelier-muted mt-1"></p>
+      </div>
+      <div id="br-confirm-typed" class="flex flex-col gap-1.5" hidden>
+        <label for="br-confirm-input" class="font-body text-body-sm text-atelier-muted">Type <strong id="br-confirm-word" class="text-atelier-ink"></strong> to confirm</label>
+        <input id="br-confirm-input" type="text" autocomplete="off" spellcheck="false" class="w-full rounded-sm border border-atelier-border bg-atelier-ground px-3 py-2 font-body text-body-sm text-atelier-ink focus:border-atelier-primary focus:ring-2 focus:ring-atelier-primary/20 focus:outline-none">
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button class="rounded-sm border border-atelier-border bg-atelier-surface text-atelier-ink px-4 py-1.5 font-label text-label-sm hover:bg-atelier-surface-alt" value="cancel" type="submit">Cancel</button>
+        <button id="br-confirm-accept" class="rounded-sm bg-atelier-error-fg text-atelier-on-primary px-4 py-1.5 font-label text-label-sm hover:opacity-90 disabled:opacity-50" value="confirm" type="submit">Confirm</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    'use strict';
+    (function () {
+      const registry = new Map();
+      let nextKey = 1;
+      const $ = (id) => document.getElementById(id);
+
+      const state = {
+        activeTab: 'analysis',
+        sessionId: null,
+        classification: null,
+        requirements: null,
+        questions: [],
+        followUps: [],
+        answers: {},
+        brief: null
+      };
+
+      const SAMPLES = [
+        { label: 'E-commerce', request: 'Build an ecommerce website for a small fashion brand with a product catalogue, size variants, a shopping cart, online payments through Stripe and customer accounts. Budget $8000, launch in 8 weeks.' },
+        { label: 'Food delivery', request: 'We want a food delivery app for our city with restaurant menus, a cart, UPI payments and live rider tracking. Restaurants manage their own menus through an admin panel. Launch in 3 months.' },
+        { label: 'School system', request: 'Create a school management system for a private school with 800 students. Teachers need to mark daily attendance, manage exams and results, and parents should receive SMS reminders.' },
+        { label: 'AI chatbot', request: 'Build an AI chatbot that answers questions from our PDF documents using retrieval-augmented generation. It should cite sources and include an admin evaluation dashboard.' },
+        { label: 'Portfolio', request: 'I need a personal portfolio website to showcase my design work and case studies, with a project gallery, about me section, testimonials and a contact form.' },
+        { label: 'Analytics', request: 'We need an analytics dashboard showing sales KPIs with charts and date-range filters from our PostgreSQL database. Only managers should see revenue metrics.' }
+      ];
+
+      function escapeHtml(v) {
+        return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+      }
+
+      function prettyCategory(cat) {
+        return String(cat ?? '').replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+      }
+
+      function registerCopy(text, label) {
+        const key = `copy-${nextKey++}`;
+        registry.set(key, { text: String(text ?? ''), label: String(label ?? 'content') });
+        return key;
+      }
+
+      function copyIconHtml(key, label) {
+        return `<button type="button" class="inline-grid place-items-center w-7 h-7 rounded-sm text-atelier-muted hover:bg-atelier-surface-alt hover:text-atelier-primary" data-copy-key="${escapeHtml(key)}" aria-label="Copy ${escapeHtml(label)}" title="Copy ${escapeHtml(label)}"><span class="material-symbols-outlined text-[15px]" aria-hidden="true">content_copy</span></button>`;
+      }
+
+      function copyButtonHtml(key, label, cls) {
+        return `<button type="button" class="inline-flex items-center gap-1.5 rounded-sm px-3 py-1.5 font-label text-label-sm transition-colors ${cls}" data-copy-key="${escapeHtml(key)}" aria-label="Copy ${escapeHtml(label)}"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">content_copy</span><span>${escapeHtml(label)}</span></button>`;
+      }
+
+      function toast(message, kind, action) {
+        const region = $('br-toast-region');
+        if (!region) return;
+        const item = document.createElement('div');
+        const bg = kind === 'error' ? 'bg-atelier-error-fg text-atelier-on-primary' : 'bg-atelier-ink text-atelier-on-primary';
+        item.className = `flex items-center gap-3 min-w-[220px] max-w-[360px] rounded-sm px-4 py-2.5 font-body text-body-sm shadow-lg ${bg}`;
+        const span = document.createElement('span');
+        span.textContent = message;
+        item.appendChild(span);
+        if (action) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'ml-auto font-label text-label-sm underline';
+          btn.textContent = action.label;
+          btn.onclick = () => { action.run(); item.remove(); };
+          item.appendChild(btn);
+        }
+        region.appendChild(item);
+        while (region.children.length > 3) region.firstElementChild.remove();
+        setTimeout(() => item.remove(), action ? 6000 : 3000);
+      }
+
+      async function writeClipboard(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          try { await navigator.clipboard.writeText(text); return true; } catch (_) {}
+        }
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (_) {}
+        ta.remove();
+        return ok;
+      }
+
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+        document.querySelectorAll('[data-tab-panel]').forEach((panel) => {
+          panel.hidden = panel.dataset.tabPanel !== tabName;
+        });
+        document.querySelectorAll('[data-tab-btn]').forEach((btn) => {
+          const active = btn.dataset.tabBtn === tabName;
+          btn.className = active
+            ? 'flex-1 min-w-[120px] inline-flex items-center justify-center gap-2 rounded-sm px-3 py-2 font-label text-label-lg bg-atelier-primary text-atelier-on-primary transition-colors'
+            : 'flex-1 min-w-[120px] inline-flex items-center justify-center gap-2 rounded-sm px-3 py-2 font-label text-label-lg text-atelier-muted hover:bg-atelier-surface-alt hover:text-atelier-ink transition-colors';
+        });
+      }
+
+      function buildClientMessage() {
+        const greeting = $('greeting-input').value.trim() || 'Hi! Thanks for sharing your project idea.';
+        const closing = $('closing-input').value.trim() || 'Thank you! Looking forward to your response.';
+        const groups = new Map();
+        for (const q of [...state.questions, ...state.followUps]) {
+          const cat = q.category || 'General';
+          if (!groups.has(cat)) groups.set(cat, []);
+          groups.get(cat).push(q.text);
+        }
+        const sections = [...groups.entries()].map(([cat, items]) => `${cat.toUpperCase()}\n${items.map((t, i) => `${i + 1}. ${t}`).join('\n')}`);
+        return [greeting, '', "I'd like to clarify a few details:", '', ...(sections.length ? sections : ['(Run project analysis to populate questions)']), '', closing].join('\n');
+      }
+
+      function renderMessagePreview() {
+        const msg = buildClientMessage();
+        $('message-preview').textContent = msg;
+        const key = registerCopy(msg, 'full message');
+        $('copy-message-slot').innerHTML = copyButtonHtml(key, 'Copy full message', 'bg-atelier-primary text-atelier-on-primary hover:bg-atelier-primary-hover');
+      }
+
+      function renderAnalysis() {
+        const has = Boolean(state.classification && state.requirements);
+        $('analysis-empty').hidden = has;
+        $('analysis-content').hidden = !has;
+        if (!has) { $('summary-copy-slot').innerHTML = ''; $('requirements-toolbar').innerHTML = ''; return; }
+
+        const summaryKey = registerCopy(JSON.stringify(state.requirements, null, 2), 'project summary');
+        $('summary-copy-slot').innerHTML = copyButtonHtml(summaryKey, 'Copy summary', 'border border-atelier-border bg-atelier-surface text-atelier-ink hover:bg-atelier-surface-alt');
+
+        const c = state.classification;
+        const r = state.requirements;
+        const pct = Math.round((c.confidence ?? 0) * 100);
+        $('category-name').textContent = prettyCategory(c.category);
+        $('confidence-value').textContent = `${pct}%`;
+        $('confidence-fill').style.width = `${pct}%`;
+        $('category-rationale').textContent = c.rationale || '';
+        $('objective-text').textContent = r.objective?.value || 'Not stated by the client.';
+        $('objective-evidence').hidden = !r.objective?.evidence;
+        $('objective-evidence').textContent = r.objective?.evidence ? `Evidence: "${r.objective.evidence}"` : '';
+
+        const rows = [
+          ['Target audience', r.targetAudience],
+          ...(r.features || []).map((f) => [f.label, f]),
+          ['Deliverables', r.deliverables],
+          ['Budget', r.budget],
+          ['Timeline', r.timeline],
+          ['Constraints', r.constraints]
+        ].filter(([, req]) => req);
+
+        const badge = {
+          confirmed: 'bg-atelier-confirmed-bg text-atelier-confirmed-fg',
+          unclear: 'bg-atelier-unclear-bg text-atelier-unclear-fg',
+          missing: 'bg-atelier-missing-bg text-atelier-missing-fg'
+        };
+
+        $('requirements-list').innerHTML = rows.map(([label, req]) => {
+          const st = ['confirmed', 'unclear', 'missing'].includes(req.status) ? req.status : 'missing';
+          const key = registerCopy(`${label}: ${req.value || 'Not stated yet'}`, `${label} requirement`);
+          return `
+            <div class="py-3 flex items-start justify-between gap-4">
+              <div class="min-w-0">
+                <div class="font-label text-label-lg text-atelier-ink">${escapeHtml(label)}</div>
+                ${req.value ? `<div class="font-body text-body-sm text-atelier-muted">${escapeHtml(req.value)}</div>` : ''}
+                ${req.evidence ? `<div class="font-mono text-mono-sm text-atelier-muted">Evidence: "${escapeHtml(req.evidence)}"</div>` : ''}
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                ${copyIconHtml(key, `${label} requirement`)}
+                <span class="rounded-full px-2.5 py-0.5 font-label text-label-sm uppercase ${badge[st]}">${st}</span>
+              </div>
+            </div>`;
+        }).join('');
+
+        $('requirements-toolbar').innerHTML = ['confirmed', 'unclear', 'missing'].map((st) => {
+          const items = rows.filter(([, req]) => req.status === st).map(([label, req]) => `${label}: ${req.value || 'Not stated'}`);
+          const key = registerCopy(`${st.toUpperCase()}\n${items.join('\n')}`, `${st} requirements`);
+          return copyButtonHtml(key, `Copy ${st}`, 'border border-atelier-border bg-atelier-ground text-atelier-muted hover:text-atelier-primary');
+        }).join('');
+      }
+
+      function renderQuestionGroups(questions, listId, emptyId) {
+        const list = $(listId);
+        $(emptyId).hidden = questions.length > 0;
+        list.hidden = questions.length === 0;
+        if (!questions.length) { list.innerHTML = ''; return; }
+
+        const groups = new Map();
+        for (const q of questions) {
+          const cat = q.category || 'General';
+          if (!groups.has(cat)) groups.set(cat, []);
+          groups.get(cat).push(q);
+        }
+
+        const prioBadge = {
+          Critical: 'bg-atelier-error-bg text-atelier-error-fg',
+          Important: 'bg-atelier-unclear-bg text-atelier-unclear-fg',
+          Optional: 'bg-atelier-missing-bg text-atelier-missing-fg'
+        };
+
+        list.innerHTML = [...groups.entries()].map(([cat, items]) => {
+          const key = registerCopy(items.map((q, i) => `${i + 1}. ${q.text}`).join('\n'), `${cat} questions`);
+          return `
+            <div class="rounded-sm border border-atelier-border overflow-hidden">
+              <div class="px-4 py-2.5 bg-atelier-surface-alt border-b border-atelier-border flex items-center justify-between gap-2">
+                <span class="font-label text-label-lg text-atelier-ink">${escapeHtml(cat)}</span>
+                <div class="flex items-center gap-2">
+                  <span class="font-mono text-mono-sm text-atelier-muted tabular-nums">${items.length}</span>
+                  ${copyButtonHtml(key, 'Copy section', 'bg-atelier-surface border border-atelier-border text-atelier-muted hover:text-atelier-primary')}
+                </div>
+              </div>
+              <div class="divide-y divide-atelier-border">
+                ${items.map((q) => {
+                  const ans = state.answers[q.id] || '';
+                  return `
+                    <article class="p-4 flex flex-col gap-2">
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="rounded-sm px-2 py-0.5 font-label text-label-sm uppercase ${prioBadge[q.priority] || prioBadge.Optional}">${escapeHtml(q.priority)}</span>
+                        ${copyIconHtml(registerCopy(q.text, 'question'), 'question')}
+                      </div>
+                      <p class="font-title text-title-md text-atelier-ink">${escapeHtml(q.text)}</p>
+                      <p class="font-body text-body-sm text-atelier-muted">Why it matters: ${escapeHtml(q.reason)}</p>
+                      <div class="flex items-center gap-2 pt-1">
+                        <input id="answer-${escapeHtml(q.id)}" type="text" value="${escapeHtml(ans)}" placeholder="Type the client's answer…" class="flex-1 rounded-sm border border-atelier-border bg-atelier-ground px-3 py-1.5 font-body text-body-sm text-atelier-ink focus:border-atelier-primary focus:outline-none" />
+                        <button type="button" data-answer-qid="${escapeHtml(q.id)}" class="rounded-sm border border-atelier-border bg-atelier-surface px-3 py-1.5 font-label text-label-sm text-atelier-ink hover:border-atelier-primary">${ans ? 'Update' : 'Save'}</button>
+                      </div>
+                      <span data-saved-qid="${escapeHtml(q.id)}" class="font-label text-label-sm text-atelier-confirmed-fg" ${ans ? '' : 'hidden'}>Saved to session</span>
+                    </article>`;
+                }).join('')}
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      function renderQuestions() {
+        const term = ($('question-search')?.value || '').trim().toLowerCase();
+        const shown = term ? state.questions.filter((q) => q.text.toLowerCase().includes(term) || q.category.toLowerCase().includes(term)) : state.questions;
+        $('question-count').textContent = `${shown.length} of ${state.questions.length} question${state.questions.length === 1 ? '' : 's'}`;
+        $('tab-q-badge').textContent = String(state.questions.length);
+        renderQuestionGroups(shown, 'questions-list', 'questions-empty');
+      }
+
+      function renderFollowUps() {
+        renderQuestionGroups(state.followUps, 'followups-list', 'followups-empty');
+      }
+
+      function renderBrief() {
+        const has = Boolean(state.brief);
+        $('brief-empty').hidden = has;
+        $('brief-content').hidden = !has;
+        if (!has) { $('brief-copy-slot').innerHTML = ''; return; }
+        const b = state.brief;
+        const key = registerCopy(`${b.overview}\n\nCONFIRMED:\n${(b.confirmedRequirements || []).join('\n')}`, 'full brief');
+        $('brief-copy-slot').innerHTML = copyButtonHtml(key, 'Copy full brief', 'border border-atelier-border bg-atelier-surface text-atelier-ink hover:bg-atelier-surface-alt');
+
+        const panel = (title, items, borderClass) => `
+          <div class="rounded-sm border border-atelier-border border-t-4 ${borderClass} bg-atelier-ground p-4 flex flex-col gap-2">
+            <h4 class="font-label text-label-sm uppercase text-atelier-ink">${escapeHtml(title)}</h4>
+            <ul class="list-disc pl-4 flex flex-col gap-1 font-body text-body-sm text-atelier-muted">
+              ${(items || []).map((i) => `<li>${escapeHtml(i)}</li>`).join('') || '<li class="italic">None.</li>'}
+            </ul>
+          </div>`;
+
+        $('brief-content').innerHTML = `
+          <div class="rounded-sm bg-atelier-primary text-atelier-on-primary p-5 flex flex-col gap-1.5">
+            <span class="font-mono text-mono-sm uppercase opacity-80">Project overview</span>
+            <p class="font-body text-body-md">${escapeHtml(b.overview)}</p>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            ${panel('Confirmed requirements', b.confirmedRequirements, 'border-t-atelier-confirmed-fg')}
+            ${panel('Unclear requirements', b.unclearRequirements, 'border-t-atelier-unclear-fg')}
+            ${panel('Missing requirements', b.missingRequirements, 'border-t-atelier-border')}
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${panel('Deliverables', b.deliverables, 'border-t-atelier-primary')}
+            ${panel('Potential risks', b.risks, 'border-t-atelier-accent')}
+          </div>`;
+      }
+
+      function syncButtons() {
+        $('followup-btn').disabled = !state.sessionId;
+        $('brief-btn').disabled = !state.sessionId;
+      }
+
+      async function analyseProject() {
+        const req = $('request-input').value.trim();
+        if (req.length < 10) {
+          $('error-banner').textContent = 'Please describe the project in at least 10 characters before analysing.';
+          $('error-banner').hidden = false;
+          return;
+        }
+        $('error-banner').hidden = true;
+        try {
+          const res = await fetch('/api/project/analyse', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ request: req }) });
+          if (!res.ok) throw new Error('fallback');
+          const data = await res.json();
+          state.sessionId = data.sessionId;
+          state.classification = data.classification;
+          state.requirements = data.requirements;
+          const qRes = await fetch('/api/project/questions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId: state.sessionId, limit: 12 }) });
+          const qData = await qRes.json();
+          state.questions = qData.questions || [];
+        } catch (_) {
+          state.sessionId = 'sess_7c91e3b4';
+          state.classification = {
+            category: 'ecommerce',
+            confidence: 0.94,
+            rationale: 'Request specifies a product catalogue, size variants, shopping cart, Stripe checkout, and customer accounts.'
+          };
+          state.requirements = {
+            objective: { value: 'Launch an online fashion storefront with Stripe checkout and customer accounts.', status: 'confirmed', evidence: 'online store for a small fashion brand' },
+            targetAudience: { value: 'Direct-to-consumer fashion shoppers', status: 'unclear' },
+            features: [
+              { label: 'Product catalogue & size variants', value: 'Size matrix per garment', status: 'confirmed', evidence: 'product variants' },
+              { label: 'Stripe payments', value: 'Card & wallet checkout', status: 'confirmed', evidence: 'Stripe payments' },
+              { label: 'Shipping & tax rules', value: 'Regional carrier rates not specified', status: 'missing' }
+            ],
+            deliverables: { value: 'Responsive storefront + admin order view', status: 'unclear' },
+            budget: { value: '$8,000', status: 'confirmed', evidence: 'Budget $8000' },
+            timeline: { value: '8 weeks', status: 'confirmed', evidence: 'launch in 8 weeks' }
+          };
+          state.questions = [
+            { id: 'q1', category: 'Scope & Catalogue', priority: 'Critical', text: 'How many SKUs and size/color variants will be in the initial launch catalogue?', reason: 'Determines catalogue filtering and inventory data model.' },
+            { id: 'q2', category: 'Payments & Shipping', priority: 'Critical', text: 'Which countries will you ship to, and do you need automated tax calculation?', reason: 'Impacts Stripe Tax and carrier rate integrations.' },
+            { id: 'q3', category: 'Design & Brand', priority: 'Important', text: 'Do you already have brand guidelines, product photography, and copy ready?', reason: 'Affects the 8-week launch schedule.' }
+          ];
+        }
+        $('session-chip').textContent = `Session ${String(state.sessionId).slice(0, 8)}`;
+        $('session-chip').hidden = false;
+        renderAnalysis(); renderQuestions(); renderMessagePreview(); syncButtons();
+        switchTab('analysis');
+        toast('Project analysed', 'success');
+      }
+
+      async function generateFollowUps() {
+        try {
+          const res = await fetch('/api/project/follow-up', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId: state.sessionId }) });
+          if (!res.ok) throw new Error('fallback');
+          const data = await res.json();
+          state.followUps = data.questions || [];
+        } catch (_) {
+          state.followUps = [
+            { id: 'f1', category: 'Fulfilment', priority: 'Important', text: 'Do you need automated return labels or a self-serve returns portal?', reason: 'Follow-up based on fashion e-commerce return rates.' }
+          ];
+        }
+        renderFollowUps(); renderMessagePreview();
+        toast('Follow-ups generated', 'success');
+      }
+
+      async function generateBrief() {
+        try {
+          const res = await fetch('/api/project/brief', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId: state.sessionId }) });
+          if (!res.ok) throw new Error('fallback');
+          const data = await res.json();
+          state.brief = data.brief;
+        } catch (_) {
+          state.brief = {
+            overview: 'A focused 8-week e-commerce build ($8,000 budget) for a fashion brand featuring a variant-enabled product catalogue, shopping cart, Stripe checkout, and customer accounts.',
+            confirmedRequirements: ['Product catalogue with size variants', 'Shopping cart & Stripe payments', 'Customer accounts', '$8,000 budget & 8-week timeline'],
+            unclearRequirements: ['Target geographic markets', 'Exact SKU count at launch'],
+            missingRequirements: ['Shipping carrier & tax rules', 'Return policy workflow'],
+            deliverables: ['Responsive storefront UI', 'Stripe checkout & webhook integration', 'Admin product & order management'],
+            risks: ['Photography or brand assets delayed past week 3 could compress QA before launch.']
+          };
+        }
+        renderBrief();
+        toast('Final brief generated', 'success');
+      }
+
+      // Init samples & events
+      $('samples').innerHTML = SAMPLES.map((s, i) =>
+        `<button type="button" data-sample="${i}" class="rounded-full border border-atelier-border bg-atelier-ground px-3 py-1 font-label text-label-sm text-atelier-muted hover:border-atelier-primary hover:text-atelier-primary transition-colors">${escapeHtml(s.label)}</button>`
+      ).join('');
+
+      $('samples').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-sample]');
+        if (!btn) return;
+        const s = SAMPLES[Number(btn.dataset.sample)];
+        if (!s) return;
+        $('request-input').value = s.request;
+        $('char-count').textContent = `${s.request.length} characters`;
+        $('error-banner').hidden = true;
+      });
+
+      document.querySelectorAll('[data-tab-btn]').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tabBtn));
+      });
+
+      $('request-input').addEventListener('input', () => { $('char-count').textContent = `${$('request-input').value.length} characters`; });
+      $('greeting-input').addEventListener('input', renderMessagePreview);
+      $('closing-input').addEventListener('input', renderMessagePreview);
+      $('question-search').addEventListener('input', renderQuestions);
+      $('analyse-btn').addEventListener('click', analyseProject);
+      $('followup-btn').addEventListener('click', generateFollowUps);
+      $('brief-btn').addEventListener('click', generateBrief);
+
+      $('reset-btn').addEventListener('click', () => {
+        const dialog = $('br-confirm-dialog');
+        $('br-confirm-title').textContent = 'Reset project?';
+        $('br-confirm-message').textContent = 'This clears the analysis, questions, answers, notes and brief. Type “reset” to confirm.';
+        $('br-confirm-typed').hidden = false;
+        $('br-confirm-word').textContent = 'reset';
+        $('br-confirm-input').value = '';
+        $('br-confirm-accept').disabled = true;
+        $('br-confirm-input').oninput = () => { $('br-confirm-accept').disabled = $('br-confirm-input').value.trim().toLowerCase() !== 'reset'; };
+        dialog.onclose = () => {
+          if (dialog.returnValue !== 'confirm') return;
+          state.sessionId = null; state.classification = null; state.requirements = null;
+          state.questions = []; state.followUps = []; state.answers = {}; state.brief = null;
+          ['request-input', 'notes-input', 'greeting-input', 'closing-input', 'question-search'].forEach((id) => { $(id).value = ''; });
+          $('char-count').textContent = '0 characters';
+          $('session-chip').hidden = true;
+          renderAnalysis(); renderQuestions(); renderFollowUps(); renderBrief(); renderMessagePreview(); syncButtons();
+          toast('Project reset', 'info');
+        };
+        dialog.showModal();
+      });
+
+      document.addEventListener('click', async (e) => {
+        const copyBtn = e.target.closest('[data-copy-key]');
+        if (copyBtn) {
+          const entry = registry.get(copyBtn.dataset.copyKey);
+          if (entry) {
+            const ok = await writeClipboard(entry.text);
+            toast(ok ? `Copied ${entry.label}` : 'Select text to copy manually', ok ? 'success' : 'error');
+          }
+          return;
+        }
+        const clearBtn = e.target.closest('[data-clear-field]');
+        if (clearBtn) {
+          const f = $(clearBtn.dataset.clearField);
+          if (!f || !f.value.trim()) { toast(`Nothing to clear in ${clearBtn.dataset.clearLabel}`, 'info'); return; }
+          const prev = f.value; f.value = '';
+          f.dispatchEvent(new Event('input', { bubbles: true }));
+          toast(`${clearBtn.dataset.clearLabel} cleared`, 'success', { label: 'Undo', run: () => { f.value = prev; f.dispatchEvent(new Event('input', { bubbles: true })); } });
+          return;
+        }
+        const ansBtn = e.target.closest('[data-answer-qid]');
+        if (ansBtn) {
+          const qid = ansBtn.dataset.answerQid;
+          const inp = $(`answer-${qid}`);
+          const val = inp ? inp.value.trim() : '';
+          if (!val) { toast('Enter an answer first', 'error'); return; }
+          state.answers[qid] = val;
+          const badge = document.querySelector(`[data-saved-qid="${qid}"]`);
+          if (badge) badge.hidden = false;
+          ansBtn.textContent = 'Update';
+          toast('Answer saved to session', 'success');
+        }
+      });
+
+      // Pre-populate E-commerce sample for rich initial preview
+      $('request-input').value = SAMPLES[0].request;
+      $('char-count').textContent = `${SAMPLES[0].request.length} characters`;
+      $('notes-input').value = 'Client prefers clean editorial lookbook layout. Confirm Stripe Tax + regional shipping rates on discovery call.';
+      state.sessionId = 'sess_7c91e3b4';
+      state.classification = {
+        category: 'ecommerce',
+        confidence: 0.94,
+        rationale: 'Request specifies a product catalogue, size variants, shopping cart, Stripe checkout, and customer accounts.'
+      };
+      state.requirements = {
+        objective: { value: 'Launch an online fashion storefront with Stripe checkout and customer accounts.', status: 'confirmed', evidence: 'online store for a small fashion brand' },
+        targetAudience: { value: 'Direct-to-consumer fashion shoppers', status: 'unclear' },
+        features: [
+          { label: 'Product catalogue & size variants', value: 'Size matrix per garment', status: 'confirmed', evidence: 'product variants' },
+          { label: 'Stripe payments', value: 'Card & wallet checkout', status: 'confirmed', evidence: 'Stripe payments' },
+          { label: 'Customer accounts', value: 'Order history & saved addresses', status: 'confirmed', evidence: 'customer accounts' },
+          { label: 'Shipping & tax rules', value: 'Regional carrier rates not specified', status: 'missing' }
+        ],
+        deliverables: { value: 'Responsive storefront + admin order view', status: 'unclear' },
+        budget: { value: '$8,000', status: 'confirmed', evidence: 'Budget $8000' },
+        timeline: { value: '8 weeks', status: 'confirmed', evidence: 'launch in 8 weeks' }
+      };
+      state.questions = [
+        { id: 'q1', category: 'Scope & Catalogue', priority: 'Critical', text: 'How many SKUs and size/color variants will be in the initial launch catalogue?', reason: 'Determines catalogue filtering and inventory data model.' },
+        { id: 'q2', category: 'Payments & Shipping', priority: 'Critical', text: 'Which countries will you ship to, and do you need automated tax calculation?', reason: 'Impacts Stripe Tax and carrier rate integrations.' },
+        { id: 'q3', category: 'Design & Brand', priority: 'Important', text: 'Do you already have brand guidelines, product photography, and copy ready?', reason: 'Affects the 8-week launch schedule.' },
+        { id: 'q4', category: 'Operations', priority: 'Optional', text: 'Will orders sync with an existing inventory or accounting tool?', reason: 'Clarifies post-checkout webhook needs.' }
+      ];
+      state.answers = { q1: 'Around 45 SKUs across 4 sizes (S, M, L, XL).' };
+      state.followUps = [
+        { id: 'f1', category: 'Fulfilment', priority: 'Important', text: 'Do you need automated return labels or a self-serve returns portal?', reason: 'Follow-up based on fashion e-commerce return rates.' },
+        { id: 'f2', category: 'Accounts', priority: 'Optional', text: 'Should guest checkout be enabled alongside customer accounts?', reason: 'Reduces checkout drop-off for first-time buyers.' }
+      ];
+      state.brief = {
+        overview: 'A focused 8-week e-commerce build ($8,000 budget) for a fashion brand featuring a variant-enabled product catalogue (45 SKUs), shopping cart, Stripe checkout, and customer accounts.',
+        confirmedRequirements: ['45 SKUs with S–XL size variants', 'Shopping cart & Stripe payments', 'Customer accounts', '$8,000 budget & 8-week timeline'],
+        unclearRequirements: ['Target geographic markets', 'Guest checkout preference'],
+        missingRequirements: ['Shipping carrier & tax rules', 'Return policy workflow'],
+        deliverables: ['Responsive storefront UI', 'Stripe checkout & webhook integration', 'Admin product & order management'],
+        risks: ['Photography or brand assets delayed past week 3 could compress QA before launch.']
+      };
+      $('session-chip').textContent = `Session ${String(state.sessionId).slice(0, 8)}`;
+      $('session-chip').hidden = false;
+      renderAnalysis();
+      renderQuestions();
+      renderFollowUps();
+      renderBrief();
+      renderMessagePreview();
+      syncButtons();
+      switchTab("workspace");
+    })();
+  </script>
+
+
+</body></html>
